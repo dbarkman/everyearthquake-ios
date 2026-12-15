@@ -1,0 +1,193 @@
+import CoreLocation
+import Foundation
+import Observation
+
+/// The Recent feed: the window, saved filters, merged entries, paging and the "Latest near" quake.
+@MainActor
+@Observable
+final class RecentModel {
+    enum Phase: Equatable {
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    enum Paging: Equatable {
+        case idle
+        case loading
+        case failed(String)
+        case exhausted
+    }
+
+    /// What the feed shows: a change reloads from the first page.
+    struct Key: Hashable {
+        var window: RecentWindow
+        var filters: RecentFilters
+    }
+
+    /// The newest quake near the alert place or the last known location.
+    struct LatestNear: Equatable {
+        /// "Phoenix, AZ", or nil when the place has no name.
+        let placeName: String?
+        let quake: Quake
+    }
+
+    static let pageSize = 200
+    static let staleAfter: TimeInterval = 60
+
+    var window: RecentWindow = .day
+    private(set) var filters: RecentFilters
+
+    private(set) var entries: [MergedQuake] = []
+    /// The feed by day when sorted by time; empty otherwise.
+    private(set) var sections: [DaySection] = []
+    private(set) var bandCounts: [BandCount] = []
+    private(set) var strongest: MergedQuake?
+    private(set) var phase: Phase = .loading
+    private(set) var paging: Paging = .idle
+    private(set) var latestNear: LatestNear?
+    /// Bumped each time the entries change, a cheap value to animate on.
+    private(set) var revision = 0
+
+    private var feed = FeedAccumulator()
+    private var topQuake: Quake?
+    private var loadedKey: Key?
+    private var lastLoaded: Date?
+    /// Bumped by every reload, so a slower earlier response never overwrites a newer one.
+    private var generation = 0
+
+    private let defaults: UserDefaults
+    private let fetch: @Sendable (QuakeQuery) async throws -> [Quake]
+
+    init(
+        defaults: UserDefaults = .standard,
+        fetch: @escaping @Sendable (QuakeQuery) async throws -> [Quake] = { try await APIClient.shared.earthquakes($0) }
+    ) {
+        self.defaults = defaults
+        self.fetch = fetch
+        filters = RecentFilters.load(from: defaults)
+    }
+
+    var key: Key { Key(window: window, filters: filters) }
+
+    /// Day headers only make sense when the feed runs newest first.
+    var groupsByDay: Bool { (loadedKey ?? key).filters.sort == .time }
+
+    /// Changes as each page lands, so the end-of-feed loader runs again while it stays on screen.
+    var pageKey: Int { feed.receivedCount }
+
+    /// Saves new filters; the view reloads because `key` changed.
+    func apply(_ next: RecentFilters) {
+        guard next != filters else { return }
+        filters = next
+        next.save(to: defaults)
+    }
+
+    /// Runs whenever the feed appears or `key` changes. Keeps what is on screen when nothing changed.
+    func activate(now: Date = .now) async {
+        if loadedKey == key {
+            await refreshIfStale(now: now)
+        } else {
+            await reload(clearing: true, now: now)
+        }
+    }
+
+    /// The foreground check: reload in place when the last load is over a minute old.
+    func refreshIfStale(now: Date = .now) async {
+        guard phase != .loading, RecentFeed.isStale(lastLoaded: lastLoaded, now: now, maxAge: Self.staleAfter) else { return }
+        await reload(clearing: false, now: now)
+    }
+
+    /// Loads the first page. `clearing` empties the feed first (a new window or filters); otherwise the current
+    /// entries stay until the new ones arrive (pull to refresh, returning to the app).
+    func reload(clearing: Bool, now: Date = .now) async {
+        generation += 1
+        let current = generation
+        let key = key
+        if clearing {
+            feed = FeedAccumulator()
+            topQuake = nil
+            loadedKey = nil
+            publish()
+        }
+        if entries.isEmpty { phase = .loading }
+        paging = .idle
+
+        let fetch = fetch
+        let wantsTop = key.filters.sort != .magnitude
+        let topQuery = key.filters.strongestQuery(window: key.window)
+        async let top: Quake? = wantsTop ? (try? await fetch(topQuery))?.first : nil
+        do {
+            let page = try await fetch(key.filters.query(window: key.window, start: 0, count: Self.pageSize))
+            let topResult = await top
+            guard current == generation else { return }
+            var next = FeedAccumulator()
+            next.add(page)
+            feed = next
+            topQuake = topResult
+            paging = RecentFeed.isLastPage(count: page.count, pageSize: Self.pageSize) ? .exhausted : .idle
+            loadedKey = key
+            lastLoaded = now
+            publish()
+            phase = .loaded
+        } catch {
+            guard current == generation, !Task.isCancelled else { return }
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Loads the next page when the end of the feed comes on screen.
+    func loadMore() async {
+        switch paging {
+        case .idle, .failed: break
+        case .loading, .exhausted: return
+        }
+        guard phase == .loaded, let key = loadedKey else { return }
+        let current = generation
+        paging = .loading
+        do {
+            let page = try await fetch(key.filters.query(window: key.window, start: feed.receivedCount, count: Self.pageSize))
+            guard current == generation else { return }
+            feed.add(page)
+            paging = RecentFeed.isLastPage(count: page.count, pageSize: Self.pageSize) ? .exhausted : .idle
+            publish()
+        } catch {
+            guard current == generation else { return }
+            paging = Task.isCancelled ? .idle : .failed(error.localizedDescription)
+        }
+    }
+
+    /// The entry to open for a quake shown outside the feed (the Strongest card or the Latest near bar).
+    func entry(for quake: Quake) -> MergedQuake {
+        RecentFeed.entry(for: quake, in: entries)
+    }
+
+    /// Finds the newest quake near the alert place, or near the location iOS already has. Never asks for location.
+    func loadLatestNear(place: AlertPlace?) async {
+        let origin: (name: String?, latitude: Double, longitude: Double)
+        if let place {
+            origin = (place.name, place.latitude, place.longitude)
+        } else if let location = OneShotLocation.shared.cachedLocation {
+            let coordinate = location.coordinate
+            origin = (await Places.name(latitude: coordinate.latitude, longitude: coordinate.longitude),
+                      coordinate.latitude, coordinate.longitude)
+        } else {
+            latestNear = nil
+            return
+        }
+        do {
+            let quake = try await APIClient.shared.latestNear(latitude: origin.latitude, longitude: origin.longitude)
+            latestNear = quake.map { LatestNear(placeName: origin.name, quake: $0) }
+        } catch {
+            // A failed lookup keeps the last answer: the bar is a convenience, not the feed.
+        }
+    }
+
+    private func publish() {
+        revision += 1
+        entries = feed.entries
+        sections = groupsByDay ? RecentFeed.daySections(entries) : []
+        bandCounts = RecentFeed.bandCounts(entries)
+        strongest = RecentFeed.strongest(in: entries, top: topQuake)
+    }
+}
