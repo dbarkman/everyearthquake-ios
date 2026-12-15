@@ -26,12 +26,15 @@ import Testing
         #expect(DetailFacts.placeHint(usgsPlace: "20 km S of San Felipe, B.C., MX", subnational: "Baja California", country: "México") == nil)
         #expect(DetailFacts.placeHint(usgsPlace: "7 km WSW of Manhattan Beach, CA", subnational: "", country: "United States of America") == nil)
         #expect(DetailFacts.placeHint(usgsPlace: "Fiji region", subnational: nil, country: "Fiji") == nil)
+        #expect(DetailFacts.placeHint(usgsPlace: "12 km SW of Sindirgi, Turkey", subnational: "Balıkesir", country: "Türkiye") == nil)
     }
 
     @Test func disagreeingStateShowsHint() {
         let hint = DetailFacts.placeHint(usgsPlace: "12 km NE of Stateline, NV", subnational: "California", country: "United States of America")
         #expect(hint == "12 km NE of Stateline, NV")
         #expect(DetailFacts.placeHint(usgsPlace: "Kermadec Islands region", subnational: nil, country: "New Zealand") == "Kermadec Islands region")
+        // A province named like a neighboring country is still a disagreement.
+        #expect(DetailFacts.placeHint(usgsPlace: "40 km SW of Vanimo, Papua New Guinea", subnational: "Papua", country: "Indonesia") != nil)
         // "CA" must not match Canada by prefix.
         #expect(DetailFacts.placeHint(usgsPlace: "30 km W of Ferndale, CA", subnational: nil, country: "Canada") != nil)
     }

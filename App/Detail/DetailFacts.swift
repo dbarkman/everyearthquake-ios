@@ -82,20 +82,34 @@ struct DetailFacts {
         }
         let region = String(place[comma.upperBound...]).trimmingCharacters(in: .whitespaces)
         if let state = usStateName(region) {
-            if let subnational { return sameName(subnational, state) }
+            if let subnational { return normalized(subnational) == normalized(state) }
             return country.map(isUnitedStates) ?? true
         }
         let named = usgsCountryCodes[region.uppercased()] ?? region
-        return [subnational, country].compactMap { $0 }.contains { sameName($0, named) }
+        if let subnational, normalized(subnational) == normalized(named) { return true }
+        return country.map { sameCountry($0, named) } ?? false
     }
 
-    /// Equal ignoring case and accents, or one a prefix of the other ("Russia", "Russian Federation").
-    private static func sameName(_ a: String, _ b: String) -> Bool {
-        let a = normalized(a), b = normalized(b)
-        if a == b { return true }
+    /// Equal ignoring case and accents, a known renaming ("Turkey", "Türkiye"), or one a prefix of the other
+    /// ("Russia", "Russian Federation"). Only countries match by prefix: a province such as Indonesia's
+    /// "Papua" must not match USGS's "Papua New Guinea".
+    private static func sameCountry(_ bdc: String, _ usgs: String) -> Bool {
+        let a = normalized(bdc), b = normalized(usgs)
+        if a == b || countryAliases[b]?.contains(a) == true { return true }
         guard min(a.count, b.count) >= 4 else { return false }
         return a.hasPrefix(b) || b.hasPrefix(a)
     }
+
+    /// USGS country names (normalized) whose ISO name, as BigDataCloud sends it, is neither equal nor a prefix.
+    private static let countryAliases: [String: Set<String>] = [
+        "turkey": ["turkiye"],
+        "vietnam": ["viet nam"],
+        "laos": ["lao people's democratic republic", "lao people’s democratic republic"],
+        "south korea": ["korea (the republic of)", "korea (republic of)", "republic of korea"],
+        "cape verde": ["cabo verde"],
+        "east timor": ["timor-leste"],
+        "timor leste": ["timor-leste"],
+    ]
 
     private static func normalized(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
