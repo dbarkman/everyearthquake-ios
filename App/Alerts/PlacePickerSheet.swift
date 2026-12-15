@@ -16,6 +16,9 @@ struct PlacePickerSheet: View {
     @State private var searching = false
     @State private var locating = false
     @State private var locationProblem: LocationProblem?
+    /// The location lookup in flight. Cancel, choosing a search result or closing the sheet cancels it, so a
+    /// fix that arrives late never replaces the person's choice.
+    @State private var locateTask: Task<Void, Never>?
 
     private enum LocationProblem: Equatable {
         case denied, unavailable
@@ -44,9 +47,13 @@ struct PlacePickerSheet: View {
             .task(id: query) { await search() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        locateTask?.cancel()
+                        dismiss()
+                    }
                 }
             }
+            .onDisappear { locateTask?.cancel() }
             .animation(reduceMotion ? nil : .default, value: AnimationKey(
                 results: results, searching: searching, locating: locating, locationProblem: locationProblem
             ))
@@ -56,7 +63,8 @@ struct PlacePickerSheet: View {
     private var locationSection: some View {
         Section {
             Button {
-                Task { await useCurrentLocation() }
+                locateTask?.cancel()
+                locateTask = Task { await useCurrentLocation() }
             } label: {
                 HStack {
                     Label("Use My Current Location", systemImage: "location")
@@ -151,7 +159,9 @@ struct PlacePickerSheet: View {
         locating = true
         locationProblem = nil
         defer { locating = false }
-        guard let location = await OneShotLocation.shared.requestLocation() else {
+        let fix = await OneShotLocation.shared.requestLocation()
+        guard !Task.isCancelled else { return }
+        guard let location = fix else {
             let status = OneShotLocation.shared.authorization
             locationProblem = status == .denied || status == .restricted ? .denied : .unavailable
             return
@@ -159,10 +169,12 @@ struct PlacePickerSheet: View {
         let lat = location.coordinate.latitude
         let lon = location.coordinate.longitude
         let name = await Places.name(latitude: lat, longitude: lon) ?? QuakeFormat.coordinates(latitude: lat, longitude: lon)
+        guard !Task.isCancelled else { return }
         choose(AlertPlace(name: name, latitude: lat, longitude: lon))
     }
 
     private func choose(_ place: AlertPlace) {
+        locateTask?.cancel()
         onPick(place)
         dismiss()
     }

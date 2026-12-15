@@ -12,6 +12,7 @@ struct AlertsView: View {
     @State private var enabling = false
     @State private var permissionRefused = false
     @State private var choosingPlace = false
+    @State private var adoptedOnce = false
 
     @ScaledMetric(relativeTo: .body) private var minTarget: CGFloat = 44
 
@@ -61,7 +62,11 @@ struct AlertsView: View {
                 }
             }
             .onChange(of: store.prefs, initial: true) { _, prefs in
-                editor.adopt(prefs)
+                // The first adopt replaces the editor's placeholder defaults; it is not a change to animate.
+                var transaction = Transaction()
+                transaction.disablesAnimations = !adoptedOnce
+                withTransaction(transaction) { editor.adopt(prefs) }
+                adoptedOnce = true
             }
             .onDisappear {
                 Task { await editor.flush(to: store) }
@@ -235,7 +240,11 @@ struct AlertsView: View {
                     Text(place.name).foregroundStyle(Palette.ink)
                 } else if draft.placeFromServerPending {
                     HStack(spacing: 8) {
-                        ProgressView().tint(Palette.ink2)
+                        // Spin only while the server is being asked; a record with no saved coordinates
+                        // leaves the place pending, and a spinner then would never stop.
+                        if store.checkingServer {
+                            ProgressView().tint(Palette.ink2)
+                        }
                         Text("Using the place saved by an earlier version")
                             .foregroundStyle(Palette.ink)
                     }
