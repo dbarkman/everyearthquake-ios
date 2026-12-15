@@ -23,6 +23,8 @@ targets:
       - App
       - Shared
       - Resources
+      # The widget's pure selection logic, compiled into the app too so the app-hosted tests can reach it.
+      - path: Widget/LatestQuakesSelection.swift
       - path: APIInfo/apiInfo.plist
         optional: true
         buildPhase: resources

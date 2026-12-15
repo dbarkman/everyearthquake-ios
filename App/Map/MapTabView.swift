@@ -79,7 +79,7 @@ struct MapTabView: View {
 
     private var topControls: some View {
         VStack(spacing: 8) {
-            WindowChips(selection: $model.window, isLoading: model.isLoading)
+            MapWindowChips(selection: $model.window, isLoading: model.isLoading)
             if case .failed(let message) = model.phase {
                 StatusCard(message: message) { Task { await model.load() } }
             } else if model.phase == .loaded, model.entries.isEmpty {
@@ -112,7 +112,7 @@ struct MapTabView: View {
 }
 
 /// The floating Day / Week control, on glass, with a spinner while a window loads.
-private struct WindowChips: View {
+private struct MapWindowChips: View {
     @Binding var selection: MapWindow
     let isLoading: Bool
 
