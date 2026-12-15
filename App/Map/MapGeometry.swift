@@ -38,7 +38,7 @@ struct MapGeometry {
     /// The API's largest page.
     static let pageSize = 1000
     /// How much bigger each whole magnitude draws, and the cap relative to the base size.
-    static let growthPerMagnitude = 1.38
+    static let growthPerMagnitude = 1.35
     static let maxScale = 6.0
     /// Loaded data older than this reloads when the tab or the app comes back.
     static let maxAge: TimeInterval = 60

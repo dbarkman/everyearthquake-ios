@@ -9,6 +9,8 @@ struct MapTabView: View {
     @State private var position: MapCameraPosition = .region(MapGeometry.world)
     @State private var hasFitted = false
     @State private var selected: MergedQuake?
+    /// Separate from `selected` so the sheet keeps its content while it slides away; `selected` clears on dismiss.
+    @State private var isSheetPresented = false
     @State private var detent: PresentationDetent = .medium
 
     @Environment(\.scenePhase) private var scenePhase
@@ -39,11 +41,13 @@ struct MapTabView: View {
         .onChange(of: model.entries) { _, entries in
             guard !hasFitted, !entries.isEmpty else { return }
             hasFitted = true
-            position = .region(fittingRegion)
+            withAnimation(reduceMotion ? nil : .default) {
+                position = .region(fittingRegion)
+            }
         }
-        .sheet(isPresented: isShowingSelection) {
+        .sheet(isPresented: $isSheetPresented, onDismiss: { if !isSheetPresented { selected = nil } }) {
             if let selected {
-                QuakeMapSheet(entry: selected, detent: $detent) { self.selected = nil }
+                QuakeMapSheet(entry: selected, detent: $detent) { isSheetPresented = false }
                     .id(selected.id)
                     .presentationDetents([.medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -86,10 +90,6 @@ struct MapTabView: View {
         .animation(.default, value: model.phase)
     }
 
-    private var isShowingSelection: Binding<Bool> {
-        Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })
-    }
-
     private var fittingRegion: MKCoordinateRegion {
         MapGeometry.fittingRegion(for: model.entries.map { coordinate(of: $0.primary) })
     }
@@ -99,8 +99,9 @@ struct MapTabView: View {
     }
 
     private func select(_ entry: MergedQuake) {
-        if selected == nil { detent = .medium }
+        if !isSheetPresented { detent = .medium }
         selected = entry
+        isSheetPresented = true
     }
 
     private func fitAll() {

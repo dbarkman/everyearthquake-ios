@@ -13,13 +13,15 @@ final class MapModel {
     }
 
     var window: MapWindow = .day
-    /// Merged quakes, smallest first so larger ones draw on top.
+    /// Merged quakes, smallest first so larger ones draw on top. Always belongs to `loadedWindow`.
     private(set) var entries: [MergedQuake] = []
     private(set) var phase: Phase = .idle
     private(set) var loadedAt: Date?
     private(set) var loadedWindow: MapWindow?
 
     private let api: APIClient
+    /// Bumped by every load, so only the newest one may change state.
+    private var generation = 0
 
     init(api: APIClient = .shared) {
         self.api = api
@@ -33,9 +35,18 @@ final class MapModel {
         await load()
     }
 
-    /// Loads every page of the selected window. A cancelled load (the window changed) leaves the state alone.
+    /// Loads every page of the selected window. Switching to another window clears the old window's markers
+    /// first, so the map never shows one window's quakes under the other's chip and legend. Only the newest load
+    /// changes state; a cancelled one puts the phase back so the spinner never sticks.
     func load() async {
+        generation += 1
+        let ticket = generation
         let requested = window
+        if loadedWindow != requested {
+            entries = []
+            loadedWindow = nil
+            loadedAt = nil
+        }
         phase = .loading
         do {
             var quakes: [Quake] = []
@@ -46,14 +57,21 @@ final class MapModel {
                 guard page.count == query.count else { break }
                 query.start += page.count
             }
-            guard !Task.isCancelled, requested == window else { return }
+            guard ticket == generation else { return }
+            guard !Task.isCancelled, requested == window else { return settleAfterCancel() }
             entries = MapGeometry.drawingOrder(DuplicateMerger.merge(quakes))
             loadedAt = .now
             loadedWindow = requested
             phase = .loaded
         } catch {
-            guard !Task.isCancelled, requested == window else { return }
+            guard ticket == generation else { return }
+            guard !Task.isCancelled, requested == window else { return settleAfterCancel() }
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// A cancelled load leaves whatever was loaded before it in place.
+    private func settleAfterCancel() {
+        phase = loadedWindow == nil ? .idle : .loaded
     }
 }
