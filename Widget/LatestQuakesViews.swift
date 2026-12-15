@@ -27,6 +27,8 @@ struct LatestQuakesView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The widget is a fixed canvas: past the first accessibility size nothing useful fits, even one row.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(.default, value: entry.content)
         .containerBackground(for: .widget) { Palette.paper }
     }
@@ -37,14 +39,24 @@ struct LatestQuakesView: View {
     }
 }
 
-/// The latest quake: a large band block, the place and how long ago.
+/// The latest quake: a large band block, the place and how long ago. When larger text or a smaller widget
+/// leaves no room for the large block, the one-line block takes its place, so "how long ago" never clips.
 private struct SmallQuakeView: View {
     let quake: WidgetQuake
     let now: Date
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            layout(block: .large)
+            layout(block: .compact)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(LatestQuakesSelection.accessibilityText(quake, now: now)))
+    }
+
+    private func layout(block: WidgetBandBlock.Style) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            WidgetBandBlock(magnitude: quake.magnitude, style: .large)
+            WidgetBandBlock(magnitude: quake.magnitude, style: block, alignsWidth: block == .large)
             Spacer(minLength: 4)
             Text(quake.place)
                 .font(.headline)
@@ -57,8 +69,6 @@ private struct SmallQuakeView: View {
                 .foregroundStyle(Palette.ink2)
                 .lineLimit(1)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(LatestQuakesSelection.accessibilityText(quake, now: now)))
     }
 }
 
@@ -68,15 +78,19 @@ private struct MediumQuakesView: View {
     let quakes: [WidgetQuake]
     let now: Date
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// Accessibility text sizes leave room for two rows.
-    private var shown: ArraySlice<WidgetQuake> { quakes.prefix(typeSize.isAccessibilitySize ? 2 : LatestQuakesSelection.shownCount) }
-
     var body: some View {
+        // As many rows as the widget's height and the text size allow: three, then two, then one.
+        ViewThatFits(in: .vertical) {
+            rows(LatestQuakesSelection.shownCount)
+            rows(LatestQuakesSelection.shownCount - 1)
+            rows(1)
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetHeader(text: header)
-            ForEach(shown) { quake in
+            ForEach(quakes.prefix(count)) { quake in
                 Link(destination: DeepLink.quake(id: quake.id).url) {
                     MediumQuakeRow(quake: quake, now: now)
                 }
@@ -91,30 +105,42 @@ private struct MediumQuakeRow: View {
     let now: Date
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The least width the place gets beside "how long ago" before the two stack.
+    @ScaledMetric(relativeTo: .subheadline) private var placeMinWidth: CGFloat = 110
 
     var body: some View {
         HStack(spacing: 10) {
-            WidgetBandBlock(magnitude: quake.magnitude, style: .compact)
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-            layout {
-                Text(quake.place)
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(QuakeFormat.ago(quake.date, now: now))
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.ink2)
-                    .lineLimit(1)
+            WidgetBandBlock(magnitude: quake.magnitude, style: .compact, alignsWidth: !typeSize.isAccessibilitySize)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    place.frame(minWidth: placeMinWidth, idealWidth: placeMinWidth, maxWidth: .infinity, alignment: .leading)
+                    ago.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    place.frame(maxWidth: .infinity, alignment: .leading)
+                    ago
+                }
             }
         }
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LatestQuakesSelection.accessibilityText(quake, now: now)))
+    }
+
+    private var place: some View {
+        Text(quake.place)
+            .font(.subheadline)
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+    }
+
+    private var ago: some View {
+        Text(QuakeFormat.ago(quake.date, now: now))
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(1)
     }
 }
 
@@ -162,6 +188,9 @@ private struct WidgetBandBlock: View {
 
     let magnitude: Double?
     let style: Style
+    /// Pads to the widest band so the places line up from row to row. Off at accessibility sizes, where the
+    /// padding would take the row's whole width.
+    var alignsWidth = true
 
     @Environment(\.widgetRenderingMode) private var renderingMode
     @ScaledMetric(relativeTo: .title) private var largeMinWidth: CGFloat = 76
@@ -176,7 +205,7 @@ private struct WidgetBandBlock: View {
             .foregroundStyle(fullColor ? band.text : Palette.ink)
             .padding(.vertical, style == .large ? 8 : 3)
             .padding(.horizontal, style == .large ? 12 : 6)
-            .frame(minWidth: style == .large ? largeMinWidth : compactMinWidth)
+            .frame(minWidth: alignsWidth ? (style == .large ? largeMinWidth : compactMinWidth) : nil)
             .background {
                 if fullColor { shape.fill(band.fill) }
             }
