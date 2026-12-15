@@ -120,8 +120,11 @@ enum LegacySettings {
 
     /// "M 5 and greater\r…" → 5; "All Magnitudes\r…" → 0.
     static func magnitude(fromLabel label: String) -> Double {
-        let digits = label.drop { !$0.isNumber }.prefix { $0.isNumber }
-        return Double(String(digits)) ?? 0
+        // Only the first line names the magnitude; the second holds a rate ("about 350 per day").
+        let firstLine = label.split(whereSeparator: \.isNewline).first.map(String.init) ?? label
+        guard firstLine.hasPrefix("M") else { return 0 }
+        let digits = firstLine.drop { !$0.isNumber }.prefix { $0.isNumber }
+        return min(9, Double(String(digits)) ?? 0)
     }
 
     /// "38.79,-123.02" → a place named "Saved place". Nil for anything that isn't two valid coordinates.
