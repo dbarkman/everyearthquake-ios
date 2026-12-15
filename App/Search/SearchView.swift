@@ -141,7 +141,6 @@ private struct SearchContent: View {
                             systemImage: "mappin.and.ellipse"
                         )
                     }
-                    .accessibilityLabel(Text(place.name))
                     .listRowBackground(Palette.card)
                 }
             }

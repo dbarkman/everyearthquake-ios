@@ -6,6 +6,7 @@ import UIKit
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// False when the device has no mail app; the address then shows with a copy button.
     @State private var canSendMail = true
@@ -128,14 +129,22 @@ struct AboutView: View {
         }
     }
 
+    /// Swatch beside its range, stacked at accessibility text sizes so neither clips.
+    private var bandLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     private var bandsSection: some View {
         Section {
             ForEach(Band.allCases) { band in
-                HStack(spacing: 12) {
+                bandLayout {
                     BandSwatch(band: band)
                     Text(band.rangeText)
                         .font(Typo.data)
                         .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(band.word), magnitude \(band.rangeText)"))
@@ -251,6 +260,7 @@ private struct BandSwatch: View {
             .font(.caption.weight(.semibold))
             .textCase(.uppercase)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(band.text)
             .padding(.vertical, 6)
             .padding(.horizontal, 10)

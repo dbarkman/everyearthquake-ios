@@ -9,8 +9,13 @@ final class SearchModel {
         case idle, loading, loaded, failed(String)
     }
 
-    /// The search field.
-    var text = ""
+    /// The search field. A non-blank change marks a place search as pending at once, so the list shows
+    /// "Finding places" rather than a one-frame "No Results" before `.task(id: text)` starts.
+    var text = "" {
+        didSet {
+            if text != oldValue { matching = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+    }
     private(set) var matches: [AlertPlace] = []
     /// A place search is waiting out the debounce or in flight.
     private(set) var matching = false
@@ -32,6 +37,9 @@ final class SearchModel {
     private let api: APIClient
     /// The request `results` belong to; a new request with the same value isn't fetched again.
     private var loadedRequest: SearchRequest?
+    /// Counts first-page loads, so a superseded load (A, then B, then A again) never clears or overwrites
+    /// the state of the newest one.
+    private var loadGeneration = 0
 
     init(recentStore: RecentSearches = RecentSearches(), api: APIClient = .shared) {
         self.recentStore = recentStore
@@ -82,6 +90,8 @@ final class SearchModel {
     func load(_ request: SearchRequest) async {
         guard request != loadedRequest else { return }
         loadedRequest = request
+        loadGeneration += 1
+        let generation = loadGeneration
         phase = .loading
         results = SearchResults()
         entries = []
@@ -91,12 +101,12 @@ final class SearchModel {
             var next = SearchResults()
             next.append(page: page)
             let merged = await SearchResults.merged(next.quakes)
-            guard isCurrent(request) else { return abandon(request) }
+            guard isLatest(generation, request) else { return abandon(generation) }
             results = next
             entries = merged
             phase = .loaded
         } catch {
-            guard isCurrent(request) else { return abandon(request) }
+            guard isLatest(generation, request) else { return abandon(generation) }
             loadedRequest = nil
             phase = .failed(error.localizedDescription)
         }
@@ -124,8 +134,13 @@ final class SearchModel {
         !Task.isCancelled && request == self.request
     }
 
-    /// A first page that stopped early (the tab went away) is fetched again next time.
-    private func abandon(_ request: SearchRequest) {
-        if loadedRequest == request { loadedRequest = nil }
+    private func isLatest(_ generation: Int, _ request: SearchRequest) -> Bool {
+        generation == loadGeneration && isCurrent(request)
+    }
+
+    /// The newest first page stopped early (the tab went away), so it is fetched again next time. An older
+    /// load leaves `loadedRequest` alone: it belongs to the newer load.
+    private func abandon(_ generation: Int) {
+        if generation == loadGeneration { loadedRequest = nil }
     }
 }
