@@ -250,4 +250,76 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
         #expect(server.received.count > calls)
         #expect(model.entries.count == 200)
     }
+
+    /// Holds the next first-page request until released, so a test can act while a reload is in flight.
+    private final class GatedServer: @unchecked Sendable {
+        let server = FakeServer()
+        private let lock = NSLock()
+        private var holding = false
+        private var waiting: CheckedContinuation<Void, Never>?
+
+        func holdNextFirstPage() { lock.withLock { holding = true } }
+
+        var isHolding: Bool { lock.withLock { waiting != nil } }
+
+        func release() {
+            let continuation = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+                defer { waiting = nil }
+                return waiting
+            }
+            continuation?.resume()
+        }
+
+        func fetch(_ query: QuakeQuery) async -> [Quake] {
+            if query.start == 0, query.count != 1, lock.withLock({ holding }) {
+                await withCheckedContinuation { continuation in
+                    lock.withLock {
+                        holding = false
+                        waiting = continuation
+                    }
+                }
+            }
+            return server.fetch(query)
+        }
+    }
+
+    @Test func aPageAskedForDuringAReloadWaitsForIt() async {
+        let gated = GatedServer()
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { await gated.fetch($0) })
+        await model.activate()
+        let keyBefore = model.pageKey
+
+        gated.holdNextFirstPage()
+        let refresh = Task { await model.reload(clearing: false) }
+        while !gated.isHolding { await Task.yield() }
+        await model.loadMore()
+        #expect(!gated.server.received.contains { $0.start == 200 })
+
+        gated.release()
+        await refresh.value
+        #expect(model.pageKey != keyBefore)
+        await model.loadMore()
+        #expect(gated.server.received.last?.start == 200)
+        #expect(model.entries.count == 250)
+    }
+
+    @Test func aFailedRefreshLeavesAFinishedFeedFinished() async {
+        final class Flaky: @unchecked Sendable {
+            let lock = NSLock()
+            var failing = false
+        }
+        let flaky = Flaky()
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { query in
+            if flaky.lock.withLock({ flaky.failing }) { throw APIError.offline }
+            return query.count == 1 ? [] : distinctQuakes(30)
+        })
+        await model.activate()
+        #expect(model.paging == .exhausted)
+
+        flaky.lock.withLock { flaky.failing = true }
+        await model.reload(clearing: false)
+        #expect(model.phase == .failed(APIError.offline.localizedDescription))
+        #expect(model.entries.count == 30)
+        #expect(model.paging == .exhausted)
+    }
 }

@@ -55,6 +55,9 @@ final class RecentModel {
     private var lastLoaded: Date?
     /// Bumped by every reload, so a slower earlier response never overwrites a newer one.
     private var generation = 0
+    /// The newest reload that has finished. While it trails `generation` a reload is in flight, and the next
+    /// page would be read at the old feed's offset into the new feed, so `loadMore` waits.
+    private var settledGeneration = 0
 
     private let defaults: UserDefaults
     private let fetch: @Sendable (QuakeQuery) async throws -> [Quake]
@@ -73,8 +76,13 @@ final class RecentModel {
     /// Day headers only make sense when the feed runs newest first.
     var groupsByDay: Bool { (loadedKey ?? key).filters.sort == .time }
 
-    /// Changes as each page lands, so the end-of-feed loader runs again while it stays on screen.
-    var pageKey: Int { feed.receivedCount }
+    /// Changes as each page lands or a reload finishes, so the end-of-feed loader runs again while it stays on screen.
+    var pageKey: PageKey { PageKey(generation: settledGeneration, received: feed.receivedCount) }
+
+    struct PageKey: Hashable {
+        let generation: Int
+        let received: Int
+    }
 
     /// Saves new filters; the view reloads because `key` changed.
     func apply(_ next: RecentFilters) {
@@ -103,15 +111,19 @@ final class RecentModel {
     func reload(clearing: Bool, now: Date = .now) async {
         generation += 1
         let current = generation
+        defer { if current == generation { settledGeneration = current } }
         let key = key
         if clearing {
             feed = FeedAccumulator()
             topQuake = nil
             loadedKey = nil
+            paging = .idle
             publish()
+        } else if paging == .loading {
+            // That page belongs to the feed this reload replaces; its result is dropped, so free the footer.
+            paging = .idle
         }
         if entries.isEmpty { phase = .loading }
-        paging = .idle
 
         let fetch = fetch
         let wantsTop = key.filters.sort != .magnitude
@@ -142,7 +154,8 @@ final class RecentModel {
         case .idle, .failed: break
         case .loading, .exhausted: return
         }
-        guard phase == .loaded, let key = loadedKey else { return }
+        // A feed kept on screen after a failed refresh can still page; a reload in flight can't.
+        guard settledGeneration == generation, let key = loadedKey else { return }
         let current = generation
         paging = .loading
         do {
