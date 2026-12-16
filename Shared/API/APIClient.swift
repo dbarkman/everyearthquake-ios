@@ -38,12 +38,15 @@ enum QuakeSort: String, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 /// One `GET earthquakes` request. Either `interval` (ISO 8601 duration, e.g. "P1D") or both dates.
+/// `GET earthquakeCounts` takes the same filters and ignores the sort and paging.
 struct QuakeQuery: Equatable, Sendable {
     var interval: String? = "P1D"
-    /// "yyyy-MM-dd" (UTC), used with `endDate` instead of `interval`.
+    /// An ISO 8601 date ("yyyy-MM-dd", UTC) or date-time, used with `endDate` instead of `interval`.
     var startDate: String?
     var endDate: String?
     var minMagnitude: Double?
+    /// Exclusive: only events below this magnitude.
+    var maxMagnitude: Double?
     /// USGS event type, e.g. "earthquake". Nil returns every type (quarry blasts, explosions…).
     var type: String?
     var sort: QuakeSort = .time
@@ -63,6 +66,7 @@ struct QuakeQuery: Equatable, Sendable {
             items.append(URLQueryItem(name: "interval", value: interval))
         }
         if let minMagnitude, minMagnitude > 0 { items.append(URLQueryItem(name: "magnitude", value: String(minMagnitude))) }
+        if let maxMagnitude { items.append(URLQueryItem(name: "maxMagnitude", value: String(maxMagnitude))) }
         if let type { items.append(URLQueryItem(name: "type", value: type)) }
         items.append(URLQueryItem(name: "orderBy", value: sort.rawValue))
         items.append(URLQueryItem(name: "count", value: String(radius == nil ? min(count, 1000) : min(count, 100))))
@@ -154,6 +158,10 @@ struct Envelope<T: Decodable & Sendable>: Decodable, Sendable {
 }
 
 private struct EmptyRecord: Decodable, Sendable {}
+private struct BandCountRecord: Decodable, Sendable {
+    let band: Int
+    let count: Int
+}
 private struct UUIDRecord: Decodable, Sendable { let uuid: String? }
 
 /// The Every Earthquake API. Stateless and safe to use from any task.
@@ -171,6 +179,20 @@ struct APIClient: Sendable {
     func earthquakes(_ query: QuakeQuery) async throws -> [Quake] {
         let (data, status) = try await send(path: "earthquakes", query: query.queryItems)
         return try decode(Quake.self, data: data, status: status)
+    }
+
+    /// How many events matching `query` fall in each band, over the whole range rather than one page. Leaves out
+    /// bands with none, Micro to Major.
+    func bandCounts(_ query: QuakeQuery) async throws -> [BandCount] {
+        var items = query.queryItems
+        items.removeAll { ["orderBy", "count", "start"].contains($0.name) }
+        let (data, status) = try await send(path: "earthquakeCounts", query: items)
+        return try decode(BandCountRecord.self, data: data, status: status)
+            .compactMap { record in
+                guard record.count > 0, let band = Band(rawValue: record.band) else { return nil }
+                return BandCount(band: band, count: record.count)
+            }
+            .sorted { $0.band < $1.band }
     }
 
     func earthquake(id: String) async throws -> QuakeLookup {

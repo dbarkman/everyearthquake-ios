@@ -30,7 +30,7 @@ struct WindowChips: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Last \(window.chipLabel.lowercased())"))
+                .accessibilityLabel(Text(window.accessibilityName))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -38,51 +38,93 @@ struct WindowChips: View {
     }
 }
 
-/// How many quakes fall in each band, as small labeled chips that double as the color legend.
+/// How many quakes fall in each band, as small labeled chips that double as the color legend. Tapping a chip
+/// lists only that band; tapping it again, or Clear, lists every band.
 struct BandSummaryRow: View {
     let counts: [BandCount]
     let window: RecentWindow
-    /// More pages remain, so the counts cover only what has loaded.
-    let partial: Bool
+    let selected: Band?
+    let select: (Band?) -> Void
+
+    @ScaledMetric(relativeTo: .caption) private var minTarget: CGFloat = 44
+
+    /// The counts, plus the chosen band at 0 when the window has none, so it can still be turned off.
+    private var shown: [BandCount] {
+        guard let selected, !counts.contains(where: { $0.band == selected }) else { return counts }
+        return (counts + [BandCount(band: selected, count: 0)]).sorted { $0.band < $1.band }
+    }
 
     var body: some View {
         FlowLayout(spacing: 6) {
-            ForEach(counts) { item in
-                HStack(spacing: 4) {
-                    Text(item.band.word)
-                    Text(item.count, format: .number)
-                        .monospacedDigit()
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(item.band.text)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(item.band.fill, in: Capsule())
-                .overlay {
-                    if item.band.needsOutline { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }
-                }
+            ForEach(shown) { item in
+                chip(item)
             }
-            if partial {
-                Text("so far")
-                    .font(.caption)
-                    .foregroundStyle(Palette.ink2)
-                    .padding(.vertical, 4)
+            if selected != nil {
+                Button {
+                    select(nil)
+                } label: {
+                    Label("Clear", systemImage: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.signal)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .overlay { Capsule().strokeBorder(Palette.signal, lineWidth: 1) }
+                        .frame(minHeight: minTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Clear band filter"))
+                .accessibilityHint(Text("Shows quakes of every band"))
+                .transition(.opacity.combined(with: .scale))
             }
+            Text(window.countsCaption)
+                .font(.caption)
+                .foregroundStyle(Palette.ink2)
+                .frame(minHeight: minTarget)
+                .accessibilityLabel(Text("Counts \(window.countsCaption)"))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibilityText))
+        .animation(.default, value: selected)
+        .animation(.default, value: counts)
     }
 
-    private var accessibilityText: String {
-        let list = counts.map { "\($0.band.word) \($0.count)" }.joined(separator: ", ")
-        let lead = partial
-            ? String(localized: "Quakes loaded so far from \(window.phrase), by band")
-            : String(localized: "Quakes in \(window.phrase), by band")
-        return "\(lead): \(list)"
+    private func chip(_ item: BandCount) -> some View {
+        let isSelected = item.band == selected
+        let dimmed = selected != nil && !isSelected
+        return Button {
+            select(isSelected ? nil : item.band)
+        } label: {
+            HStack(spacing: 4) {
+                Text(item.band.word)
+                Text(item.count, format: .number)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(item.count)))
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(item.band.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(item.band.fill, in: Capsule())
+            .overlay {
+                if isSelected {
+                    Capsule().strokeBorder(Palette.ink, lineWidth: 2)
+                } else if item.band.needsOutline {
+                    Capsule().strokeBorder(Palette.outline, lineWidth: 1)
+                }
+            }
+            .opacity(dimmed ? 0.4 : 1)
+            .frame(minHeight: minTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(item.band.word), \(item.count) quakes"))
+        .accessibilityHint(isSelected
+            ? Text("Shows quakes of every band")
+            : Text("Shows only \(item.band.word) quakes"))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// The strongest quake in the window. Tapping opens it.
+/// The strongest quake in the window (in the chosen band, when one is on). Tapping opens it.
 struct StrongestCard: View {
     let entry: MergedQuake
     let window: RecentWindow
@@ -100,7 +142,7 @@ struct StrongestCard: View {
             layout {
                 BandChip(magnitude: quake.magnitude)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Strongest in \(window.phrase)")
+                    Text("Strongest \(window.phrase)")
                         .font(Typo.caption.weight(.semibold))
                         .foregroundStyle(Palette.ink2)
                     Text(quake.displayPlace)
@@ -134,7 +176,7 @@ struct StrongestCard: View {
 
     private var accessibilityText: String {
         [
-            String(localized: "Strongest in \(window.phrase)"),
+            String(localized: "Strongest \(window.phrase)"),
             String(localized: "Magnitude \(QuakeFormat.magnitude(quake.magnitude)), \(quake.band.word)"),
             quake.displayPlace,
             String(localized: "\(QuakeFormat.epicenterTime(quake)) local time"),

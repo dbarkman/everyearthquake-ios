@@ -45,29 +45,57 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
         #expect(RecentFilters.load(from: defaults) == filters)
     }
 
+    private let range = RecentRange(start: Date(timeIntervalSince1970: 1_797_000_000), end: Date(timeIntervalSince1970: 1_797_600_000))
+
     @Test func queryFollowsFilters() {
-        let all = RecentFilters().query(window: .week, start: 400, count: 200)
-        #expect(all.interval == "P7D")
+        let all = RecentFilters().query(range: range, start: 400, count: 200)
+        #expect(all.queryItems.contains(URLQueryItem(name: "startDate", value: "2026-12-11T14:40:00Z")))
+        #expect(all.queryItems.contains(URLQueryItem(name: "endDate", value: "2026-12-18T13:20:00Z")))
+        #expect(!all.queryItems.contains { $0.name == "interval" })
         #expect(all.minMagnitude == nil)
+        #expect(all.maxMagnitude == nil)
         #expect(all.type == "earthquake")
         #expect(all.sort == .time)
         #expect(all.start == 400)
         #expect(all.count == 200)
 
         let filtered = RecentFilters(minMagnitude: 2.5, sort: .significance, includeOtherEvents: true)
-            .query(window: .hour, start: 0, count: 200)
-        #expect(filtered.interval == "PT1H")
+            .query(range: range, start: 0, count: 200)
         #expect(filtered.minMagnitude == 2.5)
         #expect(filtered.type == nil)
         #expect(filtered.queryItems.contains(URLQueryItem(name: "orderBy", value: "sig")))
     }
 
     @Test func strongestQueryAsksForOneByMagnitude() {
-        let query = RecentFilters(minMagnitude: 3).strongestQuery(window: .month)
+        let query = RecentFilters(minMagnitude: 3).strongestQuery(range: range, band: .moderate)
         #expect(query.sort == .magnitude)
         #expect(query.count == 1)
-        #expect(query.interval == "P30D")
-        #expect(query.minMagnitude == 3)
+        #expect(query.minMagnitude == 5)
+        #expect(query.maxMagnitude == 6)
+    }
+
+    @Test func aBandLimitsTheQueryToItsMagnitudes() {
+        let micro = RecentFilters().query(range: range, band: .micro, start: 0, count: 200)
+        #expect(micro.minMagnitude == nil)
+        #expect(micro.queryItems.contains(URLQueryItem(name: "maxMagnitude", value: "3.0")))
+        #expect(!micro.queryItems.contains { $0.name == "magnitude" })
+
+        let major = RecentFilters().query(range: range, band: .major, start: 0, count: 200)
+        #expect(major.minMagnitude == 7)
+        #expect(major.maxMagnitude == nil)
+
+        // A magnitude filter inside the band raises its floor.
+        let minor = RecentFilters(minMagnitude: 3.5).query(range: range, band: .minor, start: 0, count: 200)
+        #expect(minor.minMagnitude == 3.5)
+        #expect(minor.maxMagnitude == 4)
+    }
+
+    @Test func aBandBelowTheMagnitudeFilterIsNotAllowed() {
+        let filters = RecentFilters(minMagnitude: 4)
+        #expect(!filters.allows(.minor))
+        #expect(filters.allows(.light))
+        #expect(filters.allows(.major))
+        #expect(RecentFilters().allows(.micro))
     }
 
     @Test func magnitudeChoicesShowOneDecimal() {
@@ -191,8 +219,15 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
     private final class FakeServer: @unchecked Sendable {
         private let lock = NSLock()
         private var queries: [QuakeQuery] = []
+        private var countQueries: [QuakeQuery] = []
 
         var received: [QuakeQuery] { lock.withLock { queries } }
+        var countsReceived: [QuakeQuery] { lock.withLock { countQueries } }
+
+        func count(_ query: QuakeQuery) -> [BandCount] {
+            lock.withLock { countQueries.append(query) }
+            return [BandCount(band: .micro, count: 1400), BandCount(band: .moderate, count: 6)]
+        }
 
         func fetch(_ query: QuakeQuery) -> [Quake] {
             lock.withLock { queries.append(query) }
@@ -203,7 +238,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
 
     @Test func pagesUntilAShortPage() async {
         let server = FakeServer()
-        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) })
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) }, count: { server.count($0) })
         await model.activate()
         #expect(model.phase == .loaded)
         #expect(model.entries.count == 200)
@@ -222,7 +257,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
 
     @Test func applyingFiltersSavesThemAndChangesTheKey() {
         let defaults = isolatedDefaults()
-        let model = RecentModel(defaults: defaults, fetch: { _ in [] })
+        let model = RecentModel(defaults: defaults, fetch: { _ in [] }, count: { _ in [] })
         let before = model.key
         let filters = RecentFilters(minMagnitude: 5, sort: .magnitude)
         model.apply(filters)
@@ -232,7 +267,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
     }
 
     @Test func aFailedFirstLoadShowsTheError() async {
-        let model = RecentModel(defaults: isolatedDefaults(), fetch: { _ in throw APIError.offline })
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { _ in throw APIError.offline }, count: { _ in throw APIError.offline })
         await model.activate()
         #expect(model.phase == .failed(APIError.offline.localizedDescription))
         #expect(model.entries.isEmpty)
@@ -240,7 +275,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
 
     @Test func returningSoonKeepsTheFeed() async {
         let server = FakeServer()
-        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) })
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) }, count: { server.count($0) })
         let start = Date.now
         await model.activate(now: start)
         let calls = server.received.count
@@ -285,7 +320,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
 
     @Test func aPageAskedForDuringAReloadWaitsForIt() async {
         let gated = GatedServer()
-        let model = RecentModel(defaults: isolatedDefaults(), fetch: { await gated.fetch($0) })
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { await gated.fetch($0) }, count: { gated.server.count($0) })
         await model.activate()
         let keyBefore = model.pageKey
 
@@ -312,7 +347,7 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
         let model = RecentModel(defaults: isolatedDefaults(), fetch: { query in
             if flaky.lock.withLock({ flaky.failing }) { throw APIError.offline }
             return query.count == 1 ? [] : distinctQuakes(30)
-        })
+        }, count: { _ in throw APIError.offline })
         await model.activate()
         #expect(model.paging == .exhausted)
 
@@ -321,5 +356,110 @@ private func distinctQuakes(_ count: Int, from offset: Int = 0) -> [Quake] {
         #expect(model.phase == .failed(APIError.offline.localizedDescription))
         #expect(model.entries.count == 30)
         #expect(model.paging == .exhausted)
+    }
+
+    @Test func countsCoverTheWholeWindowNotTheLoadedPages() async {
+        let server = FakeServer()
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) }, count: { server.count($0) })
+        await model.activate()
+        #expect(model.entries.count == 200)
+        #expect(model.bandCounts == [BandCount(band: .micro, count: 1400), BandCount(band: .moderate, count: 6)])
+        #expect(server.countsReceived.first?.maxMagnitude == nil)
+    }
+
+    @Test func choosingABandListsOnlyItAndKeepsTheCounts() async {
+        let server = FakeServer()
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { server.fetch($0) }, count: { server.count($0) })
+        await model.activate()
+        model.select(.moderate)
+        #expect(model.key.band == .moderate)
+
+        // The reload empties the list but leaves the chips to tap.
+        let reload = Task { await model.activate() }
+        await reload.value
+        let page = server.received.last { $0.count == RecentModel.pageSize }
+        #expect(page?.minMagnitude == 5)
+        #expect(page?.maxMagnitude == 6)
+        #expect(server.countsReceived.last?.maxMagnitude == nil)
+        #expect(!model.bandCounts.isEmpty)
+
+        // The next page reads the same band and span.
+        await model.loadMore()
+        let next = server.received.last
+        #expect(next?.start == 200)
+        #expect(next?.maxMagnitude == 6)
+        #expect(next?.startDate == page?.startDate)
+        #expect(next?.endDate == page?.endDate)
+
+        model.window = .week
+        #expect(model.key.band == .moderate)
+        model.select(nil)
+        #expect(model.key.band == nil)
+    }
+
+    @Test func aMagnitudeFilterAboveTheBandClearsIt() {
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { _ in [] }, count: { _ in [] })
+        model.select(.minor)
+        model.apply(RecentFilters(minMagnitude: 5))
+        #expect(model.band == nil)
+        model.select(.strong)
+        model.apply(RecentFilters(minMagnitude: 6))
+        #expect(model.band == .strong)
+    }
+
+    @Test func withoutServerCountsOnlyAFinishedFeedIsCounted() async {
+        let partial = FakeServer()
+        let model = RecentModel(defaults: isolatedDefaults(), fetch: { partial.fetch($0) }, count: { _ in throw APIError.offline })
+        await model.activate()
+        #expect(model.paging == .idle)
+        #expect(model.bandCounts.isEmpty)
+        await model.loadMore()
+        #expect(model.paging == .exhausted)
+        #expect(model.bandCounts.map(\.count).reduce(0, +) == 250)
+    }
+}
+
+@Suite struct RecentWindowTests {
+    private func calendar(firstWeekday: Int) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Phoenix")!
+        calendar.firstWeekday = firstWeekday
+        return calendar
+    }
+
+    /// Wednesday 2026-12-16 15:50 in Phoenix (UTC-7).
+    private let now = Date(timeIntervalSince1970: 1_797_461_400)
+
+    @Test func hourIsTheLastSixtyMinutes() {
+        let range = RecentWindow.hour.range(now: now, calendar: calendar(firstWeekday: 1))
+        #expect(range.start == now.addingTimeInterval(-3600))
+        #expect(range.end == now)
+    }
+
+    @Test func dayStartsAtLocalMidnight() {
+        let range = RecentWindow.day.range(now: now, calendar: calendar(firstWeekday: 1))
+        #expect(RecentRange.apiString(range.start) == "2026-12-16T07:00:00Z")
+    }
+
+    @Test func weekStartsOnTheRegionsFirstDay() {
+        let sunday = RecentWindow.week.range(now: now, calendar: calendar(firstWeekday: 1))
+        #expect(RecentRange.apiString(sunday.start) == "2026-12-13T07:00:00Z")
+        let monday = RecentWindow.week.range(now: now, calendar: calendar(firstWeekday: 2))
+        #expect(RecentRange.apiString(monday.start) == "2026-12-14T07:00:00Z")
+    }
+
+    @Test func monthStartsOnTheFirst() {
+        let range = RecentWindow.month.range(now: now, calendar: calendar(firstWeekday: 1))
+        #expect(RecentRange.apiString(range.start) == "2026-12-01T07:00:00Z")
+    }
+
+    @Test func bandBoundsMatchTheServer() {
+        #expect(Band.micro.upperBound == 3)
+        #expect(Band.strong.upperBound == 7)
+        #expect(Band.major.upperBound == nil)
+        for band in Band.allCases.dropLast() {
+            #expect(Band(magnitude: band.upperBound! - 0.01) == band)
+            #expect(Band(magnitude: band.upperBound!) != band)
+        }
     }
 }

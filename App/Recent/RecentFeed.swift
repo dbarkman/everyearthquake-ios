@@ -8,14 +8,6 @@ struct DaySection: Identifiable, Equatable, Sendable {
     var id: Date { day }
 }
 
-/// How many feed entries fall in one band.
-struct BandCount: Identifiable, Equatable, Sendable {
-    let band: Band
-    let count: Int
-
-    var id: Band { band }
-}
-
 /// Pure helpers behind the Recent feed.
 enum RecentFeed {
     /// Groups entries by the day they happened in `zone`, keeping feed order. Entries from a day that appears

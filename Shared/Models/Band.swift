@@ -37,6 +37,9 @@ enum Band: Int, CaseIterable, Comparable, Sendable, Identifiable {
     /// The lowest magnitude in the band (Micro starts at 0).
     var lowerBound: Double { rawValue == 0 ? 0 : Double(rawValue + 2) }
 
+    /// The magnitude the band stops below; nil for Major, which has no top.
+    var upperBound: Double? { self == .major ? nil : Double(rawValue + 3) }
+
     /// "under 3", "3 to 3.9", …, "7 and up".
     var rangeText: String {
         switch self {
@@ -62,4 +65,12 @@ enum Band: Int, CaseIterable, Comparable, Sendable, Identifiable {
         case .major: "Major"
         }
     }
+}
+
+/// How many quakes fall in one band.
+struct BandCount: Identifiable, Equatable, Sendable {
+    let band: Band
+    let count: Int
+
+    var id: Band { band }
 }

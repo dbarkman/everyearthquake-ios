@@ -1,11 +1,9 @@
 import Foundation
 
-/// How far back the Recent feed reaches. Raw values are the API's ISO 8601 `interval` durations.
+/// How far back the Recent feed reaches: the last hour, or today, this week or this month so far in the
+/// person's calendar, whose region sets the first day of the week.
 enum RecentWindow: String, CaseIterable, Identifiable, Sendable {
-    case hour = "PT1H"
-    case day = "P1D"
-    case week = "P7D"
-    case month = "P30D"
+    case hour, day, week, month
 
     var id: String { rawValue }
 
@@ -19,14 +17,57 @@ enum RecentWindow: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// "the last day", for sentences such as "No quakes match these filters in the last day".
+    /// "Last hour", "Today", "This week", "This month", for VoiceOver on the chip.
+    var accessibilityName: String {
+        switch self {
+        case .hour: String(localized: "Last hour")
+        case .day: String(localized: "Today")
+        case .week: String(localized: "This week")
+        case .month: String(localized: "This month")
+        }
+    }
+
+    /// "today", for sentences such as "No quakes match these filters today" and "Strongest today".
     var phrase: String {
         switch self {
-        case .hour: String(localized: "the last hour")
-        case .day: String(localized: "the last day")
-        case .week: String(localized: "the last 7 days")
-        case .month: String(localized: "the last 30 days")
+        case .hour: String(localized: "in the last hour")
+        case .day: String(localized: "today")
+        case .week: String(localized: "this week")
+        case .month: String(localized: "this month")
         }
+    }
+
+    /// The note after the band counts: "today so far".
+    var countsCaption: String {
+        switch self {
+        case .hour: String(localized: "in the last hour")
+        case .day: String(localized: "today so far")
+        case .week: String(localized: "this week so far")
+        case .month: String(localized: "this month so far")
+        }
+    }
+
+    /// The span from the window's start to `now`.
+    func range(now: Date, calendar: Calendar = .current) -> RecentRange {
+        let start: Date
+        switch self {
+        case .hour: start = now.addingTimeInterval(-3600)
+        case .day: start = calendar.startOfDay(for: now)
+        case .week: start = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+        case .month: start = calendar.dateInterval(of: .month, for: now)?.start ?? calendar.startOfDay(for: now)
+        }
+        return RecentRange(start: start, end: now)
+    }
+}
+
+/// The span one load of the feed covers. It stays fixed while the feed pages, so every page reads the same events.
+struct RecentRange: Equatable, Hashable, Sendable {
+    let start: Date
+    let end: Date
+
+    /// UTC ISO 8601 with seconds, e.g. "2026-12-16T07:00:00Z".
+    static func apiString(_ date: Date) -> String {
+        date.ISO8601Format()
     }
 }
 
@@ -80,11 +121,20 @@ struct RecentFilters: Codable, Equatable, Hashable, Sendable {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// One page of the feed for these filters.
-    func query(window: RecentWindow, start: Int, count: Int) -> QuakeQuery {
-        QuakeQuery(
-            interval: window.rawValue,
-            minMagnitude: minMagnitude > 0 ? minMagnitude : nil,
+    /// One page of the feed for these filters, limited to `band` when one is chosen.
+    func query(range: RecentRange, band: Band? = nil, start: Int, count: Int) -> QuakeQuery {
+        var low = minMagnitude
+        var high: Double?
+        if let band {
+            low = max(low, band.lowerBound)
+            high = band.upperBound
+        }
+        return QuakeQuery(
+            interval: nil,
+            startDate: RecentRange.apiString(range.start),
+            endDate: RecentRange.apiString(range.end),
+            minMagnitude: low > 0 ? low : nil,
+            maxMagnitude: high,
             type: includeOtherEvents ? nil : "earthquake",
             sort: sort,
             count: count,
@@ -92,11 +142,16 @@ struct RecentFilters: Codable, Equatable, Hashable, Sendable {
         )
     }
 
-    /// The single strongest event in the window, so the "Strongest" card is right before every page has loaded.
-    func strongestQuery(window: RecentWindow) -> QuakeQuery {
-        var query = query(window: window, start: 0, count: 1)
+    /// The single strongest event in the range, so the "Strongest" card is right before every page has loaded.
+    func strongestQuery(range: RecentRange, band: Band? = nil) -> QuakeQuery {
+        var query = query(range: range, band: band, start: 0, count: 1)
         query.sort = .magnitude
         return query
+    }
+
+    /// Whether `band` can hold any quake these filters let through.
+    func allows(_ band: Band) -> Bool {
+        band.upperBound.map { $0 > minMagnitude } ?? true
     }
 
     static func load(from defaults: UserDefaults) -> RecentFilters {

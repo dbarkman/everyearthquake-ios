@@ -91,9 +91,11 @@ struct RecentView: View {
                 .accessibilityHint(Text("Opens the filters"))
                 .plainRow()
             }
-            if !model.bandCounts.isEmpty {
-                BandSummaryRow(counts: model.bandCounts, window: model.window, partial: model.paging != .exhausted)
-                    .plainRow()
+            if !model.bandCounts.isEmpty || model.band != nil {
+                BandSummaryRow(counts: model.bandCounts, window: model.window, selected: model.band) { band in
+                    model.select(band)
+                }
+                .plainRow()
             }
             if let strongest = model.strongest {
                 StrongestCard(entry: strongest, window: model.window) { open(strongest) }
@@ -194,9 +196,12 @@ struct RecentView: View {
     }
 
     private var emptyMessage: String {
-        model.filters.isDefault
-            ? String(localized: "USGS hasn't recorded any quakes in \(model.window.phrase).")
-            : String(localized: "No quakes match these filters in \(model.window.phrase).")
+        if let band = model.band {
+            return String(localized: "No \(band.word) quakes \(model.window.phrase).")
+        }
+        return model.filters.isDefault
+            ? String(localized: "USGS hasn't recorded any quakes \(model.window.phrase).")
+            : String(localized: "No quakes match these filters \(model.window.phrase).")
     }
 
     // MARK: - Toolbar
@@ -266,7 +271,10 @@ private extension View {
 
 #if DEBUG
 #Preview {
-    RecentView(model: RecentModel(fetch: { query in query.start == 0 ? SampleQuakes.all : [] }))
+    RecentView(model: RecentModel(
+        fetch: { query in query.start == 0 ? SampleQuakes.all : [] },
+        count: { _ in RecentFeed.bandCounts(DuplicateMerger.merge(SampleQuakes.all)) }
+    ))
         .environment(AppModel.shared)
         .environment(AlertsStore.shared)
 }

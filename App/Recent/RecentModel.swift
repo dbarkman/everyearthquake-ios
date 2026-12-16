@@ -2,7 +2,8 @@ import CoreLocation
 import Foundation
 import Observation
 
-/// The Recent feed: the window, saved filters, merged entries, paging and the "Latest near" quake.
+/// The Recent feed: the window, saved filters, the chosen band, merged entries, band counts for the whole window,
+/// paging and the "Latest near" quake.
 @MainActor
 @Observable
 final class RecentModel {
@@ -23,6 +24,7 @@ final class RecentModel {
     struct Key: Hashable {
         var window: RecentWindow
         var filters: RecentFilters
+        var band: Band?
     }
 
     /// The newest quake near the alert place or the last known location.
@@ -37,10 +39,13 @@ final class RecentModel {
 
     var window: RecentWindow = .day
     private(set) var filters: RecentFilters
+    /// The band chip that is on: the feed lists only that band. Stays on across windows until cleared.
+    private(set) var band: Band?
 
     private(set) var entries: [MergedQuake] = []
     /// The feed by day when sorted by time; empty otherwise.
     private(set) var sections: [DaySection] = []
+    /// Every quake in the window by band, counted by the server, not just the pages loaded.
     private(set) var bandCounts: [BandCount] = []
     private(set) var strongest: MergedQuake?
     private(set) var phase: Phase = .loading
@@ -52,6 +57,10 @@ final class RecentModel {
     private var feed = FeedAccumulator()
     private var topQuake: Quake?
     private var loadedKey: Key?
+    /// The span the loaded feed covers; its next pages read the same span.
+    private var loadedRange: RecentRange?
+    /// The server's counts for `loadedKey`'s window and filters, nil until they arrive or when they failed.
+    private var serverCounts: [BandCount]?
     private var lastLoaded: Date?
     /// Bumped by every reload, so a slower earlier response never overwrites a newer one.
     private var generation = 0
@@ -61,17 +70,20 @@ final class RecentModel {
 
     private let defaults: UserDefaults
     private let fetch: @Sendable (QuakeQuery) async throws -> [Quake]
+    private let count: @Sendable (QuakeQuery) async throws -> [BandCount]
 
     init(
         defaults: UserDefaults = .standard,
-        fetch: @escaping @Sendable (QuakeQuery) async throws -> [Quake] = { try await APIClient.shared.earthquakes($0) }
+        fetch: @escaping @Sendable (QuakeQuery) async throws -> [Quake] = { try await APIClient.shared.earthquakes($0) },
+        count: @escaping @Sendable (QuakeQuery) async throws -> [BandCount] = { try await APIClient.shared.bandCounts($0) }
     ) {
         self.defaults = defaults
         self.fetch = fetch
+        self.count = count
         filters = RecentFilters.load(from: defaults)
     }
 
-    var key: Key { Key(window: window, filters: filters) }
+    var key: Key { Key(window: window, filters: filters, band: band) }
 
     /// Day headers only make sense when the feed runs newest first.
     var groupsByDay: Bool { (loadedKey ?? key).filters.sort == .time }
@@ -89,6 +101,12 @@ final class RecentModel {
         guard next != filters else { return }
         filters = next
         next.save(to: defaults)
+        if let band, !next.allows(band) { self.band = nil }
+    }
+
+    /// Shows only `band`'s quakes, or every band when nil. The view reloads because `key` changed.
+    func select(_ next: Band?) {
+        band = next
     }
 
     /// Runs whenever the feed appears or `key` changes. Keeps what is on screen when nothing changed.
@@ -113,10 +131,17 @@ final class RecentModel {
         let current = generation
         defer { if current == generation { settledGeneration = current } }
         let key = key
+        let range = key.window.range(now: now)
         if clearing {
+            // Choosing a band keeps the counts on screen: they cover every band, so only a new window or filters
+            // change them.
+            if loadedKey.map({ $0.window != key.window || $0.filters != key.filters }) ?? true {
+                serverCounts = nil
+            }
             feed = FeedAccumulator()
             topQuake = nil
             loadedKey = nil
+            loadedRange = nil
             paging = .idle
             publish()
         } else if paging == .loading {
@@ -126,19 +151,25 @@ final class RecentModel {
         if entries.isEmpty { phase = .loading }
 
         let fetch = fetch
+        let count = count
         let wantsTop = key.filters.sort != .magnitude
-        let topQuery = key.filters.strongestQuery(window: key.window)
+        let topQuery = key.filters.strongestQuery(range: range, band: key.band)
+        let countsQuery = key.filters.query(range: range, start: 0, count: 1)
         async let top: Quake? = wantsTop ? (try? await fetch(topQuery))?.first : nil
+        async let counts: [BandCount]? = try? await count(countsQuery)
         do {
-            let page = try await fetch(key.filters.query(window: key.window, start: 0, count: Self.pageSize))
+            let page = try await fetch(key.filters.query(range: range, band: key.band, start: 0, count: Self.pageSize))
             let topResult = await top
+            let countsResult = await counts
             guard current == generation else { return }
             var next = FeedAccumulator()
             next.add(page)
             feed = next
             topQuake = topResult
+            if let countsResult { serverCounts = countsResult }
             paging = RecentFeed.isLastPage(count: page.count, pageSize: Self.pageSize) ? .exhausted : .idle
             loadedKey = key
+            loadedRange = range
             lastLoaded = now
             publish()
             phase = .loaded
@@ -155,11 +186,12 @@ final class RecentModel {
         case .loading, .exhausted: return
         }
         // A feed kept on screen after a failed refresh can still page; a reload in flight can't.
-        guard settledGeneration == generation, let key = loadedKey else { return }
+        guard settledGeneration == generation, let key = loadedKey, let range = loadedRange else { return }
         let current = generation
         paging = .loading
         do {
-            let page = try await fetch(key.filters.query(window: key.window, start: feed.receivedCount, count: Self.pageSize))
+            let query = key.filters.query(range: range, band: key.band, start: feed.receivedCount, count: Self.pageSize)
+            let page = try await fetch(query)
             guard current == generation else { return }
             feed.add(page)
             paging = RecentFeed.isLastPage(count: page.count, pageSize: Self.pageSize) ? .exhausted : .idle
@@ -200,7 +232,9 @@ final class RecentModel {
         revision += 1
         entries = feed.entries
         sections = groupsByDay ? RecentFeed.daySections(entries) : []
-        bandCounts = RecentFeed.bandCounts(entries)
+        // Without the server's counts, the loaded entries are the counts only once every page is in.
+        bandCounts = serverCounts
+            ?? (band == nil && paging == .exhausted ? RecentFeed.bandCounts(entries) : [])
         strongest = RecentFeed.strongest(in: entries, top: topQuake)
     }
 }
