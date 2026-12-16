@@ -63,13 +63,10 @@ struct BandSummaryRow: View {
                 Button {
                     select(nil)
                 } label: {
-                    Label("Clear", systemImage: "xmark")
-                        .font(.caption.weight(.semibold))
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(Palette.signal)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .overlay { Capsule().strokeBorder(Palette.signal, lineWidth: 1) }
-                        .frame(minHeight: minTarget)
+                        .frame(minWidth: minTarget, minHeight: minTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
