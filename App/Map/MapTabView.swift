@@ -75,6 +75,10 @@ struct MapTabView: View {
             MapCompass()
             MapScaleView()
         }
+        // A tap on open map closes the sheet. A tap on a marker goes to its button instead and switches the sheet.
+        .onTapGesture {
+            if isSheetPresented { isSheetPresented = false }
+        }
     }
 
     private var topControls: some View {
