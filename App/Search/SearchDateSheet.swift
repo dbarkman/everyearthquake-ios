@@ -34,7 +34,7 @@ struct SearchDateSheet: View {
                 DatePicker("From", selection: $from, in: Self.earliest...max(to, Self.earliest), displayedComponents: .date)
                 DatePicker("To", selection: $to, in: min(from, .now)...Date.now, displayedComponents: .date)
             } footer: {
-                Text("USGS records reach back to 1567, but few events are recorded before 1900. Each day starts and ends in your time zone.")
+                Text("Few events are recorded before 1900. Each day starts and ends in your time zone.")
                     .foregroundStyle(Palette.ink2)
             }
             .listRowBackground(Palette.card)

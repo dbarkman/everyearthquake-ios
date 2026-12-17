@@ -91,8 +91,10 @@ enum APIDateTime {
 
 /// A custom span of whole days, From through To, in the person's time zone.
 struct SearchDateRange: Hashable, Sendable {
-    /// The first day of the USGS catalog the API serves.
-    static let earliest = SearchDay(year: 1567, month: 1, day: 1)
+    /// The first day the picker offers. It sits far below the oldest USGS record, so an older record USGS adds
+    /// is still reachable. Year 1 is out: its Julian January 1 falls in year 0 of the proleptic Gregorian calendar
+    /// the server reads, and the server has no year 0.
+    static let earliest = SearchDay(year: 1000, month: 1, day: 1)
 
     private(set) var from: SearchDay
     private(set) var to: SearchDay
@@ -149,7 +151,7 @@ struct SearchDateRange: Hashable, Sendable {
 /// How far back a search looks.
 enum SearchWindow: Hashable, Sendable {
     case week, month, year
-    /// No time filter: every event USGS holds, back to 1567.
+    /// No time filter: every event USGS holds, however old.
     case allTime
     case custom(SearchDateRange)
 

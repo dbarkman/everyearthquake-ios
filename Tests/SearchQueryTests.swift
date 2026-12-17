@@ -100,7 +100,7 @@ private func plain(_ text: String) -> String {
 
     @Test func localMeanTimeKeepsItsSeconds() {
         let today = SearchDay(year: 2026, month: 12, day: 17)
-        let range = SearchDateRange(from: SearchDateRange.earliest, to: SearchDay(year: 1567, month: 12, day: 31), today: today)
+        let range = SearchDateRange(from: SearchDay(year: 1567, month: 1, day: 1), to: SearchDay(year: 1567, month: 12, day: 31), today: today)
         // Los Angeles kept local mean time, −7:52:58, before standard time in 1883. Jan 1, 1567 is a Julian day, and
         // the API reads dates as proleptic Gregorian, ten days later.
         #expect(range.startDate(zone: zone("America/Los_Angeles")) == "1567-01-11T07:52:58+00:00")
@@ -143,12 +143,24 @@ private func plain(_ text: String) -> String {
         #expect(SearchWindow.custom(april).dateSheetRange(now: now, calendar: calendar) == april)
     }
 
+    @Test func earliestDayReachesWellBeforeTheOldestRecord() {
+        let today = SearchDay(year: 2026, month: 12, day: 17)
+        let range = SearchDateRange(from: SearchDateRange.earliest, to: today, today: today)
+        // The oldest USGS record is from the 1500s; the picker must not stop there.
+        #expect(range.from.year <= 1000)
+        // In every zone, from the far east to the far west, the first instant is a real year the server reads.
+        for id in ["Pacific/Kiritimati", "Asia/Tokyo", "UTC", "America/Los_Angeles", "Pacific/Pago_Pago"] {
+            let start = range.startDate(zone: zone(id))
+            #expect(start.hasPrefix("1000-") || start.hasPrefix("0999-"), "\(id): \(start)")
+        }
+    }
+
     @Test func rangeIsOrderedAndClamped() {
         let today = SearchDay(year: 2026, month: 12, day: 17)
         let reversed = SearchDateRange(from: SearchDay(year: 1906, month: 4, day: 30), to: SearchDay(year: 1906, month: 4, day: 1), today: today)
         #expect(reversed.from == SearchDay(year: 1906, month: 4, day: 1))
         #expect(reversed.to == SearchDay(year: 1906, month: 4, day: 30))
-        let wide = SearchDateRange(from: SearchDay(year: 1200, month: 1, day: 1), to: SearchDay(year: 2030, month: 1, day: 1), today: today)
+        let wide = SearchDateRange(from: SearchDay(year: 900, month: 1, day: 1), to: SearchDay(year: 2030, month: 1, day: 1), today: today)
         #expect(wide.from == SearchDateRange.earliest)
         #expect(wide.to == today)
     }
