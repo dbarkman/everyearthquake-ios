@@ -179,7 +179,9 @@ struct AlertsView: View {
                 Text("Magnitude")
             }
             .pickerStyle(.navigationLink)
-            SeverityStrip(threshold: draft.minMagnitude)
+            SeverityStrip(threshold: draft.minMagnitude) { band in
+                edit { $0.minMagnitude = AlertsLogic.threshold(tapping: band) }
+            }
         } footer: {
             Text("Worldwide: \(AlertPrefs.rateText(for: draft.minMagnitude)).")
                 .foregroundStyle(Palette.ink2)

@@ -155,6 +155,11 @@ enum AlertsLogic {
         return threshold < next.lowerBound
     }
 
+    /// The alert threshold a tap on a band sets: that band and every stronger one.
+    static func threshold(tapping band: Band) -> Double {
+        band.lowerBound
+    }
+
     /// The strip's compact range: "0–2.9", "3–3.9", …, "7+".
     static func stripRange(_ band: Band, locale: Locale = .current) -> String {
         let lower = band.lowerBound.formatted(.number.precision(.fractionLength(0)).locale(locale))

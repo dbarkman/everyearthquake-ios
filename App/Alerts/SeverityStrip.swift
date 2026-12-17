@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The six bands side by side under the magnitude picker. Bands the threshold includes show their own chip;
 /// bands it leaves out are struck through on a plain card with a dashed outline, so the cue never relies on
-/// color. Restacks into a grid when the text is too large for one line.
+/// color. Restacks into a grid when the text is too large for one line. With `select`, each band is a button
+/// that sets alerts to that band and stronger.
 struct SeverityStrip: View {
     let threshold: Double
+    var select: ((Band) -> Void)? = nil
 
     @ScaledMetric(relativeTo: .caption2) private var spacing: CGFloat = 4
 
@@ -20,12 +22,22 @@ struct SeverityStrip: View {
             }
         }
         .padding(.vertical, spacing)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AlertsLogic.stripAccessibilityLabel(threshold: threshold)))
+        .animation(.default, value: threshold)
+        .modifier(StripAccessibility(threshold: threshold, interactive: select != nil))
     }
 
-    private func chip(_ band: Band) -> some View {
-        StripChip(band: band, included: AlertsLogic.includes(band, threshold: threshold))
+    @ViewBuilder private func chip(_ band: Band) -> some View {
+        let included = AlertsLogic.includes(band, threshold: threshold)
+        let label = StripChip(band: band, included: included)
+        if let select {
+            Button { select(band) } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("\(band.word), \(band.rangeText)"))
+                .accessibilityValue(included ? Text("On") : Text("Off"))
+                .accessibilityHint(Text("Alerts for \(band.word) quakes and stronger"))
+        } else {
+            label
+        }
     }
 
     private func grid(columns: Int) -> some View {
@@ -37,6 +49,22 @@ struct SeverityStrip: View {
                     ForEach(row) { chip($0) }
                 }
             }
+        }
+    }
+}
+
+/// A read-only strip reads as one sentence; a tappable one leaves each band its own button.
+private struct StripAccessibility: ViewModifier {
+    let threshold: Double
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        if interactive {
+            content.accessibilityElement(children: .contain)
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(AlertsLogic.stripAccessibilityLabel(threshold: threshold)))
         }
     }
 }
@@ -64,6 +92,7 @@ private struct StripChip: View {
         .padding(padding)
         .frame(maxWidth: .infinity)
         .background(included ? band.fill : Palette.card, in: shape)
+        .contentShape(shape)
         .overlay {
             if !included {
                 shape.strokeBorder(Palette.outline, style: StrokeStyle(lineWidth: 1, dash: [3, 2]))

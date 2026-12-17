@@ -17,6 +17,15 @@ import UserNotifications
         #expect(included == expected)
     }
 
+    @Test func tappingABandIncludesItAndEveryStrongerOne() {
+        for band in Band.allCases {
+            let threshold = AlertsLogic.threshold(tapping: band)
+            let included = Band.allCases.filter { AlertsLogic.includes($0, threshold: threshold) }
+            #expect(included == Band.allCases.filter { $0 >= band })
+            #expect(AlertPrefs.magnitudeChoices.contains(threshold))
+        }
+    }
+
     @Test func ranges() {
         let en = Locale(identifier: "en_US")
         #expect(AlertsLogic.stripRange(.micro, locale: en) == "0–2.9")
