@@ -266,7 +266,8 @@ struct SearchRequest: Equatable, Sendable {
     /// The API's largest `start`.
     static let maxStart = 100_000
     static let radiusChoices: [Double] = [50, 100, 250, 500]
-    static let magnitudeChoices: [Double] = [0, 2.5, 4, 5]
+    /// Every whole level up to M9, plus USGS's own M2.5 feed cutoff, so the largest quakes are one pick away.
+    static let magnitudeChoices: [Double] = [0, 1, 2, 2.5, 3, 4, 5, 6, 7, 8, 9]
 
     var origin: SearchOrigin
     var radius: Double = 100

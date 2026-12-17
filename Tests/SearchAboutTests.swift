@@ -47,6 +47,14 @@ import Testing
         #expect(SearchRequest.magnitudeTitle(0, locale: en) == "All magnitudes")
         #expect(SearchRequest.magnitudeTitle(4, locale: en) == "M4.0+")
         #expect(SearchRequest.magnitudeTitle(2.5, locale: en) == "M2.5+")
+        #expect(SearchRequest.magnitudeTitle(9, locale: en) == "M9.0+")
+    }
+
+    @Test func magnitudeChoicesReachEveryWholeLevel() {
+        let choices = SearchRequest.magnitudeChoices
+        #expect(choices.first == 0)
+        #expect(choices == choices.sorted())
+        for level in 1...9 { #expect(choices.contains(Double(level))) }
     }
 }
 
