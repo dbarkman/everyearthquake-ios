@@ -8,8 +8,14 @@ struct SearchView: View {
         NavigationStack {
             SearchContent(model: model)
                 .navigationTitle("Search")
-                .searchable(text: $model.text, prompt: "Search a place")
+                .searchable(text: $model.text, placement: Self.placement, prompt: "Search a place")
         }
+    }
+
+    /// iOS 26 turns the bottom bar into the search field. iOS 27 keeps the Search tab inside the bar and shows
+    /// no field for it, so there the field sits at the top of the page, always visible.
+    private static var placement: SearchFieldPlacement {
+        if #available(iOS 27, *) { .navigationBarDrawer(displayMode: .always) } else { .automatic }
     }
 }
 
