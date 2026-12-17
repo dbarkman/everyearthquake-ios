@@ -39,7 +39,7 @@ struct WindowChips: View {
 }
 
 /// How many quakes fall in each band, as small labeled chips that double as the color legend. Tapping a chip
-/// lists only that band; tapping it again, or Clear, lists every band.
+/// lists only that band; tapping it again, or Clear in the heading, lists every band.
 struct BandSummaryRow: View {
     let counts: [BandCount]
     let window: RecentWindow
@@ -55,30 +55,39 @@ struct BandSummaryRow: View {
     }
 
     var body: some View {
-        FlowLayout(spacing: 6) {
-            ForEach(shown) { item in
-                chip(item)
-            }
-            if selected != nil {
-                Button {
-                    select(nil)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(window.countsTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.ink2)
+                    .accessibilityLabel(Text("Band counts, \(window.countsTitle)"))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if selected != nil {
+                    Button {
+                        select(nil)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "xmark")
+                            Text("Clear")
+                        }
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Palette.signal)
-                        .frame(minWidth: minTarget, minHeight: minTarget)
+                        .frame(minHeight: minTarget)
                         .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Clear band filter"))
+                    .accessibilityHint(Text("Shows quakes of every band"))
+                    .transition(.opacity)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Clear band filter"))
-                .accessibilityHint(Text("Shows quakes of every band"))
-                .transition(.opacity.combined(with: .scale))
             }
-            Text(window.countsCaption)
-                .font(.caption)
-                .foregroundStyle(Palette.ink2)
-                .frame(minHeight: minTarget)
-                .accessibilityLabel(Text("Counts \(window.countsCaption)"))
+            .frame(minHeight: minTarget)
+            FlowLayout(spacing: 6) {
+                ForEach(shown) { item in
+                    chip(item)
+                }
+            }
         }
         .animation(.default, value: selected)
         .animation(.default, value: counts)

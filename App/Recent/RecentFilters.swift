@@ -37,13 +37,13 @@ enum RecentWindow: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The note after the band counts: "today so far".
-    var countsCaption: String {
+    /// The heading over the band counts: "Today so far".
+    var countsTitle: String {
         switch self {
-        case .hour: String(localized: "in the last hour")
-        case .day: String(localized: "today so far")
-        case .week: String(localized: "this week so far")
-        case .month: String(localized: "this month so far")
+        case .hour: String(localized: "In the last hour")
+        case .day: String(localized: "Today so far")
+        case .week: String(localized: "This week so far")
+        case .month: String(localized: "This month so far")
         }
     }
 
