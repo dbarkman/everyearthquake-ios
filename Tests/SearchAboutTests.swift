@@ -7,11 +7,11 @@ import Testing
     let phoenix = AlertPlace(name: "Phoenix, AZ", latitude: 33.45, longitude: -112.07)
 
     @Test func windowsMapToIntervals() {
-        #expect(SearchWindow.allCases.map(\.interval) == ["P7D", "P30D", "P365D"])
+        #expect(SearchWindow.presets.map(\.interval) == ["P7D", "P30D", "P365D", nil])
     }
 
     @Test func queryAsksForOneRadiusPageNewestFirst() {
-        let request = SearchRequest(place: phoenix, radius: 250, window: .year, minMagnitude: 2.5, units: .kilometers)
+        let request = SearchRequest(origin: .place(phoenix), radius: 250, window: .year, minMagnitude: 2.5, units: .kilometers)
         let items = Dictionary(uniqueKeysWithValues: request.query(start: 200).queryItems.map { ($0.name, $0.value ?? "") })
         #expect(items["interval"] == "P365D")
         #expect(items["magnitude"] == "2.5")
@@ -25,12 +25,12 @@ import Testing
     }
 
     @Test func allMagnitudesSendsNoMinimum() {
-        let request = SearchRequest(place: phoenix)
+        let request = SearchRequest(origin: .place(phoenix))
         #expect(!request.query(start: 0).queryItems.contains { $0.name == "magnitude" })
     }
 
     @Test func summaryCountsAndScope() {
-        let request = SearchRequest(place: phoenix, radius: 100, window: .month, minMagnitude: 0, units: .miles)
+        let request = SearchRequest(origin: .place(phoenix), radius: 100, window: .month, minMagnitude: 0, units: .miles)
         #expect(request.summary(count: 23, hasMore: false, locale: en) == "23 quakes within 100 mi in the last month")
         #expect(request.summary(count: 1, hasMore: false, locale: en) == "1 quake within 100 mi in the last month")
         #expect(request.summary(count: 0, hasMore: false, locale: en) == "0 quakes within 100 mi in the last month")
@@ -38,15 +38,23 @@ import Testing
     }
 
     @Test func summaryNamesTheMinimumWithOneDecimal() {
-        let request = SearchRequest(place: phoenix, radius: 50, window: .week, minMagnitude: 4, units: .kilometers)
+        let request = SearchRequest(origin: .place(phoenix), radius: 50, window: .week, minMagnitude: 4, units: .kilometers)
         #expect(request.summary(count: 1234, hasMore: false, locale: en) == "1,234 quakes of M4.0 or stronger within 50 km in the last week")
-        #expect(request.emptyText(locale: en) == "USGS recorded no quakes of M4.0 or stronger within 50 km in the last week. Try a wider radius or a longer window.")
+        #expect(request.emptyText(locale: en) == "USGS recorded no quakes of M4.0 or stronger within 50 km in the last week. Try a wider radius, a longer time span, or a lower magnitude.")
     }
 
     @Test func magnitudeTitles() {
         #expect(SearchRequest.magnitudeTitle(0, locale: en) == "All magnitudes")
         #expect(SearchRequest.magnitudeTitle(4, locale: en) == "M4.0+")
         #expect(SearchRequest.magnitudeTitle(2.5, locale: en) == "M2.5+")
+        #expect(SearchRequest.magnitudeTitle(9, locale: en) == "M9.0+")
+    }
+
+    @Test func magnitudeChoicesReachEveryWholeLevel() {
+        let choices = SearchRequest.magnitudeChoices
+        #expect(choices.first == 0)
+        #expect(choices == choices.sorted())
+        for level in 1...9 { #expect(choices.contains(Double(level))) }
     }
 }
 
@@ -104,14 +112,20 @@ import Testing
         #expect(list == [phoenix, tokyo])
     }
 
-    @Test func sameNameOrNearbyIsTheSamePlace() {
-        let renamed = AlertPlace(name: "phoenix, az", latitude: 33.5, longitude: -112.1)
+    @Test func nearbyIsTheSamePlace() {
         let nearby = AlertPlace(name: "Downtown Phoenix", latitude: 33.451, longitude: -112.071)
-        #expect(RecentSearches.isSame(phoenix, renamed))
         #expect(RecentSearches.isSame(phoenix, nearby))
         #expect(!RecentSearches.isSame(phoenix, tokyo))
         let list = RecentSearches.adding(nearby, to: [phoenix, tokyo])
         #expect(list == [nearby, tokyo])
+    }
+
+    @Test func aSharedNameIsNotTheSamePlace() {
+        // Typed coordinates 25 km out in the desert, named for the nearest city.
+        let typed = AlertPlace(name: "Phoenix, AZ", latitude: 33.30, longitude: -111.85)
+        #expect(!RecentSearches.isSame(phoenix, typed))
+        let list = RecentSearches.adding(typed, to: [phoenix, tokyo])
+        #expect(list == [typed, phoenix, tokyo])
     }
 
     @Test func capsAtFive() {

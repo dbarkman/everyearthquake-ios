@@ -76,6 +76,13 @@ enum Places {
         return item.addressRepresentations?.cityWithContext ?? item.name
     }
 
+    /// A place for a coordinate, named by reverse geocoding when MapKit has a name, else by its coordinates.
+    static func place(latitude: Double, longitude: Double) async -> AlertPlace {
+        let name = await name(latitude: latitude, longitude: longitude)
+            ?? QuakeFormat.coordinates(latitude: latitude, longitude: longitude)
+        return AlertPlace(name: name, latitude: latitude, longitude: longitude)
+    }
+
     /// Places matching a search string, for choosing an alert place or a search center.
     static func search(_ text: String) async -> [AlertPlace] {
         let request = MKLocalSearch.Request()

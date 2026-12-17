@@ -37,13 +37,16 @@ struct RecentFilterSheet: View {
             } header: {
                 Text("Order")
                     .foregroundStyle(Palette.ink2)
+            } footer: {
+                Text(FilterNotes.intensityOrders)
+                    .foregroundStyle(Palette.ink2)
             }
             .listRowBackground(Palette.card)
 
             Section {
                 Toggle("Include other events", isOn: $draft.includeOtherEvents)
             } footer: {
-                Text("Quarry blasts, explosions and other events USGS records that aren't earthquakes.")
+                Text(FilterNotes.otherEvents)
                     .foregroundStyle(Palette.ink2)
             }
             .listRowBackground(Palette.card)

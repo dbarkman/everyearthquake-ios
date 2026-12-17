@@ -40,7 +40,7 @@
 		<string>mailto</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Used to set your alert place and to show how far each quake is from you. Every Earthquake never tracks you in the background.</string>
+	<string>Used to set your alert place, to search for quakes near you, and to show how far each quake is from you. Every Earthquake never tracks you in the background.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

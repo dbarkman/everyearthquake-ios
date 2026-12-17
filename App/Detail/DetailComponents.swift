@@ -117,6 +117,49 @@ struct IntensityRow: View {
     }
 }
 
+/// USGS's PAGER level as a labeled fact: a swatch and the level's word (never color alone), what the level
+/// means, and what PAGER is. The swatch is an SF Symbol, so it scales with the text.
+struct PagerAlertFact: View {
+    let alert: PagerAlert
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("USGS PAGER level")
+                .font(Typo.caption)
+                .foregroundStyle(Palette.ink2)
+            Label {
+                Text(alert.word)
+                    .font(Typo.data.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+            } icon: {
+                Image(systemName: "circle.fill")
+                    .foregroundStyle(alert.swatch)
+            }
+            Text(alert.meaning)
+                .font(.subheadline)
+                .foregroundStyle(Palette.ink)
+            Text(PagerAlert.about)
+                .font(Typo.caption)
+                .foregroundStyle(Palette.ink2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(alert.accessibilityText))
+    }
+}
+
+extension PagerAlert {
+    var swatch: Color {
+        switch self {
+        case .green: Palette.pagerGreen
+        case .yellow: Palette.pagerYellow
+        case .orange: Palette.pagerOrange
+        case .red: Palette.pagerRed
+        }
+    }
+}
+
 /// A small, still map centered on the epicenter with a band-colored marker that carries the numeral.
 struct LocatorMap: View {
     let quake: Quake

@@ -1,7 +1,8 @@
+import CoreLocation
 import Foundation
 import Observation
 
-/// The Search tab's state: the place search, the chosen place and its filters, and the quakes near it.
+/// The Search tab's state: the place search, the chosen origin and its filters, and the events found.
 @MainActor
 @Observable
 final class SearchModel {
@@ -10,20 +11,31 @@ final class SearchModel {
     }
 
     /// The search field. A non-blank change marks a place search as pending at once, so the list shows
-    /// "Finding places" rather than a one-frame "No Results" before `.task(id: text)` starts.
+    /// "Finding places" rather than a one-frame "No Results" before `.task(id: text)` starts. Typing is another
+    /// choice in the making, so it stops a location lookup still on its way.
     var text = "" {
         didSet {
-            if text != oldValue { matching = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            guard text != oldValue else { return }
+            matching = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if matching { cancelLocate() }
         }
     }
     private(set) var matches: [AlertPlace] = []
     /// A place search is waiting out the debounce or in flight.
     private(set) var matching = false
 
-    private(set) var place: AlertPlace?
+    private(set) var origin: SearchOrigin?
+    /// Counts choices of an origin, so the view can close the search field after each one, however it was made.
+    private(set) var choiceCount = 0
     var radius: Double = 100
     var window: SearchWindow = .month
     var minMagnitude: Double = 0
+    var eventType: SearchEventType = .earthquakes
+    var sort: QuakeSort = .time
+
+    /// A one-time location fix for "Current Location" is in flight.
+    private(set) var locating = false
+    private(set) var locationProblem: LocationProblem?
 
     private(set) var phase: Phase = .idle
     private(set) var results = SearchResults()
@@ -40,6 +52,8 @@ final class SearchModel {
     /// Counts first-page loads, so a superseded load (A, then B, then A again) never clears or overwrites
     /// the state of the newest one.
     private var loadGeneration = 0
+    /// The location lookup in flight. Any other choice cancels it, so a fix that arrives late never replaces it.
+    private var locateTask: Task<Void, Never>?
 
     init(recentStore: RecentSearches = RecentSearches(), api: APIClient = .shared) {
         self.recentStore = recentStore
@@ -48,12 +62,15 @@ final class SearchModel {
     }
 
     var request: SearchRequest? {
-        place.map {
-            SearchRequest(place: $0, radius: radius, window: window, minMagnitude: minMagnitude, units: SharedSettings.units)
+        origin.map {
+            SearchRequest(
+                origin: $0, radius: radius, window: window, minMagnitude: minMagnitude,
+                eventType: eventType, sort: sort, units: SharedSettings.units
+            )
         }
     }
 
-    // MARK: - Places
+    // MARK: - Origins
 
     /// Finds places for the current text after a short pause. Run with `.task(id: text)` so typing cancels it.
     func findPlaces() async {
@@ -72,11 +89,53 @@ final class SearchModel {
         matching = false
     }
 
-    func choose(_ place: AlertPlace) {
-        self.place = place
+    /// Searches around `place`. `remember` adds it to the recent searches.
+    func choose(_ place: AlertPlace, remember: Bool = true) {
+        setOrigin(.place(place))
+        if remember { recents = recentStore.add(place) }
+    }
+
+    /// Searches the whole world, with no radius.
+    func chooseAnywhere() {
+        setOrigin(.anywhere)
+    }
+
+    /// Reads the location once (asking for permission the first time) and searches around it. The location
+    /// isn't saved with the recent searches.
+    func useCurrentLocation() {
+        locateTask?.cancel()
+        locationProblem = nil
+        locating = true
+        locateTask = Task { await locate() }
+    }
+
+    private func locate() async {
+        switch await CurrentLocation.find() {
+        case .found(let place):
+            choose(place, remember: false)
+        case .failed(let problem):
+            locationProblem = problem
+            locating = false
+        case nil:
+            break
+        }
+    }
+
+    /// Stops a location lookup still on its way, because the person has started another choice (typing a place
+    /// or entering coordinates), so a late fix never replaces it.
+    func cancelLocate() {
+        locateTask?.cancel()
+        locateTask = nil
+        locating = false
+    }
+
+    private func setOrigin(_ origin: SearchOrigin) {
+        cancelLocate()
+        locationProblem = nil
+        self.origin = origin
         text = ""
         matches = []
-        recents = recentStore.add(place)
+        choiceCount += 1
     }
 
     func clearRecents() {

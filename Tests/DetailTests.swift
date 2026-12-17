@@ -125,3 +125,40 @@ import Testing
         #expect(!DetailFacts(quake: faint).showsMeasuredIntensity)
     }
 }
+
+@Suite struct DetailPagerTests {
+    private func facts(alert: String?) -> DetailFacts {
+        DetailFacts(quake: Quake(id: "x", magnitude: 6, time: 0, alert: alert, latitude: 0, longitude: 0))
+    }
+
+    @Test func readsUSGSLevelsInAnyCase() {
+        #expect(facts(alert: "green").pagerAlert == .green)
+        #expect(facts(alert: "Yellow").pagerAlert == .yellow)
+        #expect(facts(alert: " ORANGE ").pagerAlert == .orange)
+        #expect(facts(alert: "red").pagerAlert == .red)
+    }
+
+    @Test func noneOrUnknownShowsNothing() {
+        #expect(facts(alert: nil).pagerAlert == nil)
+        #expect(facts(alert: "").pagerAlert == nil)
+        #expect(facts(alert: "purple").pagerAlert == nil)
+    }
+
+    @Test func everyLevelHasItsWordAndAnEstimate() {
+        #expect(PagerAlert.allCases.map(\.word) == ["Green", "Yellow", "Orange", "Red"])
+        for level in PagerAlert.allCases {
+            #expect(level.meaning.hasPrefix("USGS estimates"))
+            // The level is the higher of USGS's fatality and loss estimates, so it never claims both.
+            #expect(!level.meaning.contains("and casualties"))
+            // VoiceOver hears the word, not just a color.
+            #expect(level.accessibilityText.contains(level.word))
+            #expect(level.accessibilityText.contains(level.meaning))
+        }
+        #expect(PagerAlert.about.contains("not a warning"))
+    }
+
+    @Test func samplesDecodeTheirLevels() {
+        #expect(DetailFacts(quake: SampleQuakes.quake("us7000u61t")).pagerAlert == .yellow)
+        #expect(DetailFacts(quake: SampleQuakes.small).pagerAlert == nil)
+    }
+}

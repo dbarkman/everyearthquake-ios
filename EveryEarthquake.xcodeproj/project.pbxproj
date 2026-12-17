@@ -15,6 +15,7 @@
 		1005D58AB907CF42BA423C13 /* WidgetLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAEFD0C75BB0B9157A13F36D /* WidgetLogicTests.swift */; };
 		157E1CFB4C26CFFF44472A06 /* Band.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27CAC958EA22395BE60319DB /* Band.swift */; };
 		164FF28C834A5AD276D982EE /* QuakeFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 080A2E2A0EA4D40EE2326966 /* QuakeFormat.swift */; };
+		16CCFE1264539D2844AA954C /* CoordinateEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B8E605AFC47018741C3008 /* CoordinateEntryTests.swift */; };
 		18F9C9F47D643790826739C6 /* AlertsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97C2A2678E9E82FFA5A3649 /* AlertsTests.swift */; };
 		262D69C908F0FFBF2853BC9C /* SearchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EACBDC567D8EA24C98D76F /* SearchModel.swift */; };
 		2F069CE798F1359C8DF442D8 /* LatestNearBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16AF714055CFA7ECA06FB02A /* LatestNearBar.swift */; };
@@ -35,6 +36,7 @@
 		592F36A622E26FDBA532CC64 /* FoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F9AF1883B5E0DD43CAED11F /* FoundationTests.swift */; };
 		63C9E91067529AC87E46CFE4 /* DetailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ADB3165AAE1AE7786188375 /* DetailTests.swift */; };
 		65AB709E25D847F6C451801B /* PlacePickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C4893C3C979E621110EFCC /* PlacePickerSheet.swift */; };
+		67FFA7D916ECEB1471202A9D /* SearchDateSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FAC8F7E1E9DADB561C4E6D8 /* SearchDateSheet.swift */; };
 		72986C53902B6FA0F98DE025 /* RecentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B4F7587E24D8D935A08A68 /* RecentTests.swift */; };
 		755B0022843A20AECCECBD0B /* QuakeMapSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85CD399FAE75AE5A6DBCFE09 /* QuakeMapSheet.swift */; };
 		76C89B3AC53025F4E4AE9EBE /* MapGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 228E4E5803FEE655A039033B /* MapGeometry.swift */; };
@@ -47,14 +49,17 @@
 		913E0631E99FD0BBC7D4198A /* QuakeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFBF27D1DB7E9B0FDA29513E /* QuakeDetailView.swift */; };
 		9369BD5833C5838AAB7AB618 /* AlertsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF06A63FA69FCB1BEEEBE44 /* AlertsEditor.swift */; };
 		94701FCDE9448EE7EDD31BE0 /* MapLegend.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03D814700DD821DDCB5CF5C /* MapLegend.swift */; };
+		96AC0CBEDD913B6B1602C3D5 /* CoordinateEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219215618CCCFF619359F6AA /* CoordinateEntry.swift */; };
 		9DFBD4D038DB5A62ED9B7F9B /* RecentFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2711037786C9DCD780BBB4E /* RecentFeed.swift */; };
 		9E6B167A38955545AA2212A9 /* QuakeRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9143318E29CBD2872044057 /* QuakeRow.swift */; };
+		A6F0DFDDA0EBA9201C0EF5BB /* SearchQueryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF0064DC72D8BA4095ED8BD3 /* SearchQueryTests.swift */; };
 		A6FDFEDCA2A512EA87AA8FC9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B179AAF7A69945F7B7411E71 /* PrivacyInfo.xcprivacy */; };
 		AA3AA6276369EAED54A33DF5 /* MapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432FD5F46CC3DEE7A4D72311 /* MapTests.swift */; };
 		AC18DE5F2881BA0587C6F772 /* Quake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B665547CFE4F40866795B474 /* Quake.swift */; };
 		B1B855FF141CACE809C01057 /* AlertsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22992F9B61C10EDEBD71000B /* AlertsStore.swift */; };
 		B955ED1557AD514727E041E9 /* Colors.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2152DFACF9B0A5912E95A4A8 /* Colors.xcassets */; };
 		BA924E33F41CDEF3A881568C /* RecentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA91273849627EEDE1AB0EBF /* RecentModel.swift */; };
+		BAFC8A1A3016278487F03658 /* QuakeSortTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9748C55A257967E37EF9D9 /* QuakeSortTests.swift */; };
 		BF408C4FBA4D329198B59D0C /* DetailComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 425E6B424DDC1955FE3E013C /* DetailComponents.swift */; };
 		BFE66BA9F786DD3B502FE76A /* DetailFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 012C3456895167BF59FA74C8 /* DetailFacts.swift */; };
 		C30B37B8EF1557062937CA6B /* apiInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = E7745263178D4803C5BE1CA8 /* apiInfo.plist */; };
@@ -73,6 +78,8 @@
 		E6EC66A7CC7FEF3DAD856503 /* LatestQuakesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BBE80D99E946351A4E80FB2 /* LatestQuakesViews.swift */; };
 		E728CDDEE1372FAACC05FD00 /* AlertsLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C10BF71C3AF2F056C79CEC2 /* AlertsLogic.swift */; };
 		E7EF8056D9139EBA8D966C4C /* LatestQuakesSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D791DFAC066602B60CA6E4A /* LatestQuakesSelection.swift */; };
+		EA78F526EDDE5B0F86C92285 /* CoordinateFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FCA775C368984E65669F355 /* CoordinateFields.swift */; };
+		EB4AD07BC35BC643324EAE36 /* CurrentLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF2C2D90DE66B911F25C969 /* CurrentLocation.swift */; };
 		EC396C24E39739B9F3894609 /* Quake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B665547CFE4F40866795B474 /* Quake.swift */; };
 		EC576B88CA136013895414D2 /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5334BCF4F1DE13E08671A12 /* Palette.swift */; };
 		EEB871982074FE8B183FDCA2 /* EveryEarthquakeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 869696E5D3AC7F97FD1FB915 /* EveryEarthquakeApp.swift */; };
@@ -123,6 +130,7 @@
 		16AF714055CFA7ECA06FB02A /* LatestNearBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatestNearBar.swift; sourceTree = "<group>"; };
 		1CE745848A5C18A6B22A5F54 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2152DFACF9B0A5912E95A4A8 /* Colors.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Colors.xcassets; sourceTree = "<group>"; };
+		219215618CCCFF619359F6AA /* CoordinateEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateEntry.swift; sourceTree = "<group>"; };
 		228E4E5803FEE655A039033B /* MapGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapGeometry.swift; sourceTree = "<group>"; };
 		22992F9B61C10EDEBD71000B /* AlertsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsStore.swift; sourceTree = "<group>"; };
 		23F2A2DDC00CE1262B1F75AA /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
@@ -139,7 +147,10 @@
 		430CE82747F00C04901E647D /* EveryEarthquakeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = EveryEarthquakeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		432FD5F46CC3DEE7A4D72311 /* MapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapTests.swift; sourceTree = "<group>"; };
 		43844B43EE219BA4A670A26B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		47B8E605AFC47018741C3008 /* CoordinateEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateEntryTests.swift; sourceTree = "<group>"; };
+		4FAC8F7E1E9DADB561C4E6D8 /* SearchDateSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchDateSheet.swift; sourceTree = "<group>"; };
 		571E38B712047BB285667C53 /* SearchAboutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchAboutTests.swift; sourceTree = "<group>"; };
+		5C9748C55A257967E37EF9D9 /* QuakeSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuakeSortTests.swift; sourceTree = "<group>"; };
 		5E517B2B6D4501D2C327E70F /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		5F9AF1883B5E0DD43CAED11F /* FoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationTests.swift; sourceTree = "<group>"; };
 		60F83183C9893D5E0C5F02E6 /* EveryEarthquakeWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = EveryEarthquakeWidget.entitlements; sourceTree = "<group>"; };
@@ -154,6 +165,7 @@
 		8975B5BCF9C8DE87F7041EE4 /* DuplicateMerger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateMerger.swift; sourceTree = "<group>"; };
 		8BEFC282FEA0C3FF1613816B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8D36D16FB79885D4875E2164 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8FCA775C368984E65669F355 /* CoordinateFields.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateFields.swift; sourceTree = "<group>"; };
 		95037508C39A9EE112AB198D /* Places.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
 		9D816AAAF21AC52F90CF1F49 /* AboutLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutLogic.swift; sourceTree = "<group>"; };
 		A2711037786C9DCD780BBB4E /* RecentFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentFeed.swift; sourceTree = "<group>"; };
@@ -170,10 +182,12 @@
 		C771AB7E3883C004851AAC8B /* LatestQuakesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatestQuakesWidget.swift; sourceTree = "<group>"; };
 		C97C2A2678E9E82FFA5A3649 /* AlertsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsTests.swift; sourceTree = "<group>"; };
 		CAEFD0C75BB0B9157A13F36D /* WidgetLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLogicTests.swift; sourceTree = "<group>"; };
+		CF0064DC72D8BA4095ED8BD3 /* SearchQueryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchQueryTests.swift; sourceTree = "<group>"; };
 		D03D814700DD821DDCB5CF5C /* MapLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLegend.swift; sourceTree = "<group>"; };
 		D9143318E29CBD2872044057 /* QuakeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuakeRow.swift; sourceTree = "<group>"; };
 		D92C187BB2A5467B4C2818A5 /* RecentFilters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentFilters.swift; sourceTree = "<group>"; };
 		D938E6DB09EC09FD952ECE08 /* QuakeLoaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuakeLoaderView.swift; sourceTree = "<group>"; };
+		DAF2C2D90DE66B911F25C969 /* CurrentLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentLocation.swift; sourceTree = "<group>"; };
 		E7745263178D4803C5BE1CA8 /* apiInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = apiInfo.plist; sourceTree = "<group>"; };
 		EE63D3E211271FC28C182E72 /* SearchLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchLogic.swift; sourceTree = "<group>"; };
 		EF5E67FC6CCA8B9C2EBE0222 /* EveryEarthquake.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = EveryEarthquake.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -187,6 +201,7 @@
 		0379263804327A97DE9B7817 /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				4FAC8F7E1E9DADB561C4E6D8 /* SearchDateSheet.swift */,
 				EE63D3E211271FC28C182E72 /* SearchLogic.swift */,
 				A8EACBDC567D8EA24C98D76F /* SearchModel.swift */,
 				5E517B2B6D4501D2C327E70F /* SearchView.swift */,
@@ -246,11 +261,14 @@
 			isa = PBXGroup;
 			children = (
 				C97C2A2678E9E82FFA5A3649 /* AlertsTests.swift */,
+				47B8E605AFC47018741C3008 /* CoordinateEntryTests.swift */,
 				2ADB3165AAE1AE7786188375 /* DetailTests.swift */,
 				5F9AF1883B5E0DD43CAED11F /* FoundationTests.swift */,
 				432FD5F46CC3DEE7A4D72311 /* MapTests.swift */,
+				5C9748C55A257967E37EF9D9 /* QuakeSortTests.swift */,
 				31B4F7587E24D8D935A08A68 /* RecentTests.swift */,
 				571E38B712047BB285667C53 /* SearchAboutTests.swift */,
+				CF0064DC72D8BA4095ED8BD3 /* SearchQueryTests.swift */,
 				CAEFD0C75BB0B9157A13F36D /* WidgetLogicTests.swift */,
 			);
 			path = Tests;
@@ -278,6 +296,16 @@
 				11ADEB0C6FEC975C5A17393F /* SharedSettings.swift */,
 			);
 			path = Storage;
+			sourceTree = "<group>";
+		};
+		7254D7B78031B65D276AE33D /* Places */ = {
+			isa = PBXGroup;
+			children = (
+				219215618CCCFF619359F6AA /* CoordinateEntry.swift */,
+				8FCA775C368984E65669F355 /* CoordinateFields.swift */,
+				DAF2C2D90DE66B911F25C969 /* CurrentLocation.swift */,
+			);
+			path = Places;
 			sourceTree = "<group>";
 		};
 		74B867990E164316F70F0EB0 /* Detail */ = {
@@ -331,6 +359,7 @@
 				B768AA026F0DE6BCD96926A4 /* Components */,
 				74B867990E164316F70F0EB0 /* Detail */,
 				8EEFB04CDCC97CE814A4B259 /* Map */,
+				7254D7B78031B65D276AE33D /* Places */,
 				684D42DFD363A61AB1BF64B0 /* Preview */,
 				1F45C9BE681D3DC95612ED63 /* Recent */,
 				10B3C5D3BDB9665A0D462194 /* Review */,
@@ -567,11 +596,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				18F9C9F47D643790826739C6 /* AlertsTests.swift in Sources */,
+				16CCFE1264539D2844AA954C /* CoordinateEntryTests.swift in Sources */,
 				63C9E91067529AC87E46CFE4 /* DetailTests.swift in Sources */,
 				592F36A622E26FDBA532CC64 /* FoundationTests.swift in Sources */,
 				AA3AA6276369EAED54A33DF5 /* MapTests.swift in Sources */,
+				BAFC8A1A3016278487F03658 /* QuakeSortTests.swift in Sources */,
 				72986C53902B6FA0F98DE025 /* RecentTests.swift in Sources */,
 				8669103A6D3C44DC06D1746E /* SearchAboutTests.swift in Sources */,
+				A6F0DFDDA0EBA9201C0EF5BB /* SearchQueryTests.swift in Sources */,
 				1005D58AB907CF42BA423C13 /* WidgetLogicTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -609,6 +641,9 @@
 				157E1CFB4C26CFFF44472A06 /* Band.swift in Sources */,
 				0A7360D862B98F02D6D5E7A3 /* BandChip.swift in Sources */,
 				0FEFB85A407C499E0CF9217D /* BandGlyph.swift in Sources */,
+				96AC0CBEDD913B6B1602C3D5 /* CoordinateEntry.swift in Sources */,
+				EA78F526EDDE5B0F86C92285 /* CoordinateFields.swift in Sources */,
+				EB4AD07BC35BC643324EAE36 /* CurrentLocation.swift in Sources */,
 				BF408C4FBA4D329198B59D0C /* DetailComponents.swift in Sources */,
 				BFE66BA9F786DD3B502FE76A /* DetailFacts.swift in Sources */,
 				0BE5FD45EABB8F1D1346D6D2 /* DuplicateMerger.swift in Sources */,
@@ -638,6 +673,7 @@
 				4A00C28077B4C3CB15ACBFC9 /* ReviewPrompt.swift in Sources */,
 				FAA34473EC46BD00E3558CB0 /* RootView.swift in Sources */,
 				847809F01CFBCFC2E4D37CDA /* SampleQuakes.swift in Sources */,
+				67FFA7D916ECEB1471202A9D /* SearchDateSheet.swift in Sources */,
 				E45EAB58CA78951FD5F3A140 /* SearchLogic.swift in Sources */,
 				262D69C908F0FFBF2853BC9C /* SearchModel.swift in Sources */,
 				8B00AA2B76E04DD5FD55DB0F /* SearchView.swift in Sources */,
@@ -806,7 +842,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026121608;
+				CURRENT_PROJECT_VERSION = 2026121703;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = XWQQQ8GD2Z;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -869,7 +905,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2026121608;
+				CURRENT_PROJECT_VERSION = 2026121703;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = XWQQQ8GD2Z;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

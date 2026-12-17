@@ -107,16 +107,12 @@ struct RecentFilters: Codable, Equatable, Hashable, Sendable {
 
     var isDefault: Bool { self == RecentFilters() }
 
-    /// "M2.0+ · Strongest first", or nil when every filter is at its default.
+    /// "M2.0+ · Strongest first", or nil when every filter is at its default. Newest first is the default order,
+    /// so it never appears.
     var summary: String? {
         var parts: [String] = []
         if minMagnitude > 0 { parts.append("\(QuakeFormat.magnitudeLabel(minMagnitude))+") }
-        switch sort {
-        case .time: break
-        case .magnitude: parts.append(String(localized: "Strongest first"))
-        case .felt: parts.append(String(localized: "Most felt first"))
-        case .significance: parts.append(String(localized: "Most significant first"))
-        }
+        if sort != .time { parts.append(sort.summaryText) }
         if includeOtherEvents { parts.append(String(localized: "Other events included")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

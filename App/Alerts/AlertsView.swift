@@ -240,6 +240,11 @@ struct AlertsView: View {
                     .foregroundStyle(Palette.ink2)
                 if let place = draft.place {
                     Text(place.name).foregroundStyle(Palette.ink)
+                    // The radius is measured from this point, which a typed or located place's name can sit
+                    // some way from.
+                    Text(place.coordinatesText)
+                        .font(Typo.dataSmall)
+                        .foregroundStyle(Palette.ink2)
                 } else if draft.placeFromServerPending {
                     HStack(spacing: 8) {
                         // Spin only while the server is being asked; a record with no saved coordinates
@@ -269,7 +274,7 @@ struct AlertsView: View {
     }
 
     private var placeAccessibilityLabel: String {
-        if let place = draft.place { return String(localized: "Alert place, \(place.name)") }
+        if let place = draft.place { return String(localized: "Alert place, \(place.name), \(place.coordinatesText)") }
         if draft.placeFromServerPending { return String(localized: "Alert place, using the place saved by an earlier version") }
         return String(localized: "Choose a place")
     }

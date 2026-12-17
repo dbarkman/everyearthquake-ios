@@ -17,6 +17,11 @@ enum Palette {
     static let signal = Color("Signal")
     /// Non-text marks that must reach 3:1: empty ladder ticks, the Micro chip outline, intensity outlines.
     static let outline = Color("Outline")
+    /// USGS PAGER alert swatches, 3:1 on paper and card. Always shown beside the level's word.
+    static let pagerGreen = Color("PagerGreen")
+    static let pagerYellow = Color("PagerYellow")
+    static let pagerOrange = Color("PagerOrange")
+    static let pagerRed = Color("PagerRed")
 }
 
 /// Type roles. New York serif carries identity; SF Pro with tabular figures carries every number.
