@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// One quake: the hero chip and severity ladder, the place, three clocks, the distance from the person, a
-/// locator, felt reports and intensity, the facts, and the USGS links. Reports what USGS has published; it is
+/// locator, felt reports and intensity, the facts (with USGS's PAGER level when it has one), and the USGS links. Reports what USGS has published; it is
 /// never a warning.
 struct QuakeDetailView: View {
     let quake: Quake
@@ -214,6 +214,10 @@ struct QuakeDetailView: View {
     private var factsCard: some View {
         DetailCard(title: "Details") {
             let items = facts.facts(unit: SharedSettings.units)
+            if let alert = facts.pagerAlert {
+                PagerAlertFact(alert: alert)
+                Divider().overlay(Palette.hairline)
+            }
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(items) { factCell($0) }
@@ -332,6 +336,11 @@ struct QuakeDetailView: View {
         QuakeDetailView(quake: SampleQuakes.felt, mergedFromID: "us6000ue4x",
                         duplicates: [SampleQuakes.quake("ci41581512")])
     }
+}
+
+#Preview("PAGER yellow, dark") {
+    NavigationStack { QuakeDetailView(quake: SampleQuakes.quake("us7000u61t")) }
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Offshore") {

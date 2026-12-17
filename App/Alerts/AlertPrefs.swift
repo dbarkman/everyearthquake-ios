@@ -1,10 +1,13 @@
 import Foundation
 
 /// A fixed place alerts are limited to. The app never tracks location in the background.
-struct AlertPlace: Codable, Equatable, Sendable {
+struct AlertPlace: Codable, Hashable, Sendable {
     var name: String
     var latitude: Double
     var longitude: Double
+
+    /// "33.4484° N, 112.0740° W": the exact point, which a geocoded name can sit some way from.
+    var coordinatesText: String { QuakeFormat.coordinates(latitude: latitude, longitude: longitude) }
 }
 
 /// The person's alert settings. Persisted as JSON; every key decodes with a default so a save from an older

@@ -18,26 +18,64 @@ struct APIConfig: Sendable {
     }()
 }
 
-/// Feed sort orders. Raw values are the API's `orderBy` values.
+/// Which way a sort runs. Raw values are the API's `order` values; the API defaults to descending.
+enum SortDirection: String, Sendable {
+    case descending = "DESC"
+    case ascending = "ASC"
+}
+
+/// Feed sort orders. Raw values are saved with filters, so they never change. Each is the API's `orderBy`
+/// value except `oldest`, which asks for `orderBy=time` with `order=ASC`.
 enum QuakeSort: String, Codable, CaseIterable, Sendable, Identifiable {
     case time
+    case oldest
     case magnitude
     case felt
     case significance = "sig"
+    /// USGS's instrument estimate of the strongest shaking (MMI).
+    case shaking = "mmi"
+    /// What people reported feeling (CDI), then the number of reports.
+    case feltIntensity = "cdi DESC,felt"
 
     var id: String { rawValue }
 
+    /// The API's `orderBy` value.
+    var orderBy: String { self == .oldest ? QuakeSort.time.rawValue : rawValue }
+
+    var direction: SortDirection { self == .oldest ? .ascending : .descending }
+
+    /// True for the two time orders, whose feeds read as a timeline.
+    var isChronological: Bool { self == .time || self == .oldest }
+
+    /// The picker label.
     var label: String {
         switch self {
         case .time: String(localized: "Newest")
+        case .oldest: String(localized: "Oldest")
         case .magnitude: String(localized: "Strongest")
         case .felt: String(localized: "Most felt")
         case .significance: String(localized: "Most significant")
+        case .shaking: String(localized: "Strongest shaking")
+        case .feltIntensity: String(localized: "Felt intensity")
+        }
+    }
+
+    /// The order in a filter summary: "Strongest first", "Highest felt intensity first".
+    var summaryText: String {
+        switch self {
+        case .time: String(localized: "Newest first")
+        case .oldest: String(localized: "Oldest first")
+        case .magnitude: String(localized: "Strongest first")
+        case .felt: String(localized: "Most felt first")
+        case .significance: String(localized: "Most significant first")
+        case .shaking: String(localized: "Strongest shaking first")
+        case .feltIntensity: String(localized: "Highest felt intensity first")
         }
     }
 }
 
-/// One `GET earthquakes` request. Either `interval` (ISO 8601 duration, e.g. "P1D") or both dates.
+/// One `GET earthquakes` request. Either `interval` (ISO 8601 duration, e.g. "P1D") or both dates; with
+/// neither (`interval: nil` and no dates) it covers all of USGS's history.
 /// `GET earthquakeCounts` takes the same filters and ignores the sort and paging.
 struct QuakeQuery: Equatable, Sendable {
     var interval: String? = "P1D"
@@ -58,6 +96,9 @@ struct QuakeQuery: Equatable, Sendable {
     var radius: Double?
     var units: DistanceUnit?
 
+    /// The sort's direction; sent as `order=ASC` only when ascending, since the API defaults to descending.
+    var order: SortDirection { sort.direction }
+
     var queryItems: [URLQueryItem] {
         var items: [URLQueryItem] = []
         if let startDate, let endDate {
@@ -68,7 +109,8 @@ struct QuakeQuery: Equatable, Sendable {
         if let minMagnitude, minMagnitude > 0 { items.append(URLQueryItem(name: "magnitude", value: String(minMagnitude))) }
         if let maxMagnitude { items.append(URLQueryItem(name: "maxMagnitude", value: String(maxMagnitude))) }
         if let type { items.append(URLQueryItem(name: "type", value: type)) }
-        items.append(URLQueryItem(name: "orderBy", value: sort.rawValue))
+        items.append(URLQueryItem(name: "orderBy", value: sort.orderBy))
+        if order == .ascending { items.append(URLQueryItem(name: "order", value: order.rawValue)) }
         items.append(URLQueryItem(name: "count", value: String(radius == nil ? min(count, 1000) : min(count, 100))))
         items.append(URLQueryItem(name: "start", value: String(start)))
         if let latitude, let longitude, let radius {
@@ -185,7 +227,7 @@ struct APIClient: Sendable {
     /// bands with none, Micro to Major.
     func bandCounts(_ query: QuakeQuery) async throws -> [BandCount] {
         var items = query.queryItems
-        items.removeAll { ["orderBy", "count", "start"].contains($0.name) }
+        items.removeAll { ["orderBy", "order", "count", "start"].contains($0.name) }
         let (data, status) = try await send(path: "earthquakeCounts", query: items)
         return try decode(BandCountRecord.self, data: data, status: status)
             .compactMap { record in
@@ -243,10 +285,19 @@ struct APIClient: Sendable {
 
     // MARK: - Transport
 
+    /// The request URL. URLComponents leaves "+" bare in a query, and servers read a bare "+" as a space, so it is
+    /// encoded: a date such as "2026-01-01T00:00:00+05:30" must arrive with its offset intact.
+    static func url(baseURL: URL, path: String, query: [URLQueryItem] = []) -> URL {
+        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty {
+            components.queryItems = query
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
+        return components.url!
+    }
+
     private func send(path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) async throws -> (Data, Int) {
-        var components = URLComponents(url: config.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { components.queryItems = query }
-        var request = URLRequest(url: components.url!)
+        var request = URLRequest(url: Self.url(baseURL: config.baseURL, path: path, query: query))
         request.httpMethod = method
         request.timeoutInterval = 20
         request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")

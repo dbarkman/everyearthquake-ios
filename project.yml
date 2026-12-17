@@ -10,7 +10,7 @@ settings:
     DEVELOPMENT_TEAM: XWQQQ8GD2Z
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.3"
-    CURRENT_PROJECT_VERSION: "2026121608"
+    CURRENT_PROJECT_VERSION: "2026121701"
     SWIFT_VERSION: "6.0"
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -38,7 +38,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.news
         ITSAppUsesNonExemptEncryption: false
-        NSLocationWhenInUseUsageDescription: Used to set your alert place and to show how far each quake is from you. Every Earthquake never tracks you in the background.
+        NSLocationWhenInUseUsageDescription: Used to set your alert place, to search for quakes near you, and to show how far each quake is from you. Every Earthquake never tracks you in the background.
         UILaunchScreen:
           UIColorName: Paper
         UIApplicationSceneManifest:

@@ -22,6 +22,11 @@ COLORS = {
     "ModerateText": ("FFFFFF", "0A1220", None, None),
     "StrongText": ("FFFFFF", "0A1220", None, None),
     "MajorText":  ("FFFFFF", "0A1220", None, None),
+    # USGS PAGER alert swatches, 3:1 on Paper and Card. Always shown with the level's word.
+    "PagerGreen":  ("2E8540", "4CC870", None, None),
+    "PagerYellow": ("B08200", "F5D33D", None, None),
+    "PagerOrange": ("C45A00", "FF9440", None, None),
+    "PagerRed":    ("C62828", "FF6B5C", None, None),
 }
 
 def lum(h):
@@ -66,6 +71,9 @@ for mode, i in (("light", 0), ("dark", 1)):
     check(f"{mode} Outline on Card", COLORS["Outline"][i], card, 3.0)
     for band in ("Micro", "Minor", "Light", "Moderate", "Strong", "Major"):
         check(f"{mode} {band} text on fill", COLORS[band + "Text"][i], COLORS[band + "Fill"][i], 4.5)
+    for level in ("Green", "Yellow", "Orange", "Red"):
+        check(f"{mode} Pager{level} on Card", COLORS["Pager" + level][i], card, 3.0)
+        check(f"{mode} Pager{level} on Paper", COLORS["Pager" + level][i], bg, 3.0)
     fills = [lum(COLORS[b + "Fill"][i]) for b in ("Micro", "Minor", "Light", "Moderate", "Strong", "Major")]
     mono = all(x > y for x, y in zip(fills, fills[1:])) if i == 0 else all(x < y for x, y in zip(fills, fills[1:]))
     print(("ok " if mono else "BAD"), mode, "band fill lightness strictly ordered")

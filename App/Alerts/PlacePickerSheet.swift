@@ -1,14 +1,11 @@
-import CoreLocation
 import SwiftUI
-import UIKit
 
-/// Chooses the fixed place alerts are measured from: a place search, or one location fix on request.
-/// The location permission prompt can appear only from the "Use My Current Location" button.
+/// Chooses the fixed place alerts are measured from: a place search, one location fix on request, or coordinates
+/// the person types. The location permission prompt can appear only from the Current Location button.
 struct PlacePickerSheet: View {
     let onPick: (AlertPlace) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var query = ""
@@ -16,13 +13,9 @@ struct PlacePickerSheet: View {
     @State private var searching = false
     @State private var locating = false
     @State private var locationProblem: LocationProblem?
-    /// The location lookup in flight. Cancel, choosing a search result or closing the sheet cancels it, so a
-    /// fix that arrives late never replaces the person's choice.
+    /// The location lookup in flight. Cancel, typing a search, choosing a result, entering coordinates or closing
+    /// the sheet cancels it, so a fix that arrives late never replaces the person's choice.
     @State private var locateTask: Task<Void, Never>?
-
-    private enum LocationProblem: Equatable {
-        case denied, unavailable
-    }
 
     private struct AnimationKey: Equatable {
         var results: [AlertPlace]
@@ -37,6 +30,7 @@ struct PlacePickerSheet: View {
         NavigationStack {
             List {
                 locationSection
+                coordinatesSection
                 resultsSection
             }
             .scrollContentBackground(.hidden)
@@ -45,6 +39,9 @@ struct PlacePickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "City, address or landmark")
             .task(id: query) { await search() }
+            .onChange(of: query) {
+                if !trimmedQuery.isEmpty { locateTask?.cancel() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -62,36 +59,34 @@ struct PlacePickerSheet: View {
 
     private var locationSection: some View {
         Section {
-            Button {
+            CurrentLocationRow(
+                locating: locating, problem: locationProblem,
+                hint: String(localized: "Reads your location once and sets it as the alert place")
+            ) {
                 locateTask?.cancel()
                 locateTask = Task { await useCurrentLocation() }
-            } label: {
-                HStack {
-                    Label("Use My Current Location", systemImage: "location")
-                        .foregroundStyle(Palette.signal)
-                    Spacer()
-                    if locating {
-                        ProgressView()
-                            .tint(Palette.ink2)
-                            .accessibilityLabel("Finding your location")
-                    }
-                }
-            }
-            .disabled(locating)
-            if let locationProblem {
-                Text(locationProblem == .denied
-                     ? "Location is off for Every Earthquake. Allow it in Settings, or search for a place."
-                     : "Your location isn't available right now. Search for a place instead.")
-                    .font(Typo.caption)
-                    .foregroundStyle(Palette.ink2)
-                if locationProblem == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
-                    Button("Open Settings") { openURL(url) }
-                        .foregroundStyle(Palette.signal)
-                }
+            } title: {
+                Label(CurrentLocation.title, systemImage: "location")
+                    .foregroundStyle(Palette.signal)
             }
         } footer: {
-            Text("Every Earthquake reads your location once, only when you tap this. It never tracks you in the background.")
+            Text("This reads your location once, only when you tap it. Every Earthquake never tracks you in the background.")
                 .foregroundStyle(Palette.ink2)
+        }
+        .listRowBackground(Palette.card)
+    }
+
+    private var coordinatesSection: some View {
+        Section {
+            NavigationLink {
+                CoordinateEntryForm { place in choose(place) }
+                    // Entering coordinates is a choice too: a location fix still on its way must not replace it.
+                    .onAppear { locateTask?.cancel() }
+            } label: {
+                Label("Enter Coordinates", systemImage: "scope")
+                    .foregroundStyle(Palette.signal)
+            }
+            .accessibilityHint(Text("Sets the alert place from a latitude and longitude"))
         }
         .listRowBackground(Palette.card)
     }
@@ -159,18 +154,11 @@ struct PlacePickerSheet: View {
         locating = true
         locationProblem = nil
         defer { locating = false }
-        let fix = await OneShotLocation.shared.requestLocation()
-        guard !Task.isCancelled else { return }
-        guard let location = fix else {
-            let status = OneShotLocation.shared.authorization
-            locationProblem = status == .denied || status == .restricted ? .denied : .unavailable
-            return
+        switch await CurrentLocation.find() {
+        case .found(let place): choose(place)
+        case .failed(let problem): locationProblem = problem
+        case nil: break
         }
-        let lat = location.coordinate.latitude
-        let lon = location.coordinate.longitude
-        let name = await Places.name(latitude: lat, longitude: lon) ?? QuakeFormat.coordinates(latitude: lat, longitude: lon)
-        guard !Task.isCancelled else { return }
-        choose(AlertPlace(name: name, latitude: lat, longitude: lon))
     }
 
     private func choose(_ place: AlertPlace) {

@@ -43,7 +43,7 @@ final class RecentModel {
     private(set) var band: Band?
 
     private(set) var entries: [MergedQuake] = []
-    /// The feed by day when sorted by time; empty otherwise.
+    /// The feed by day when sorted by time (in feed order); empty otherwise.
     private(set) var sections: [DaySection] = []
     /// Every quake in the window by band, counted by the server, not just the pages loaded.
     private(set) var bandCounts: [BandCount] = []
@@ -85,8 +85,8 @@ final class RecentModel {
 
     var key: Key { Key(window: window, filters: filters, band: band) }
 
-    /// Day headers only make sense when the feed runs newest first.
-    var groupsByDay: Bool { (loadedKey ?? key).filters.sort == .time }
+    /// Day headers only make sense when the feed runs by time, newest or oldest first.
+    var groupsByDay: Bool { (loadedKey ?? key).filters.sort.isChronological }
 
     /// Changes as each page lands or a reload finishes, so the end-of-feed loader runs again while it stays on screen.
     var pageKey: PageKey { PageKey(generation: settledGeneration, received: feed.receivedCount) }

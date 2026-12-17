@@ -234,6 +234,11 @@ struct DetailFacts {
         return facts
     }
 
+    // MARK: PAGER level
+
+    /// USGS's PAGER alert level for this quake, or nil when USGS has not issued one (most quakes).
+    var pagerAlert: PagerAlert? { PagerAlert(usgsValue: quake.alert) }
+
     // MARK: Felt reports
 
     /// "1 report" / "29,146 reports".
@@ -256,4 +261,45 @@ struct DetailFacts {
     }
 
     static let tsunamiURL = URL(string: "https://www.tsunami.gov")!
+}
+
+/// A USGS PAGER level: USGS's estimate of the shaking's impact on people and property. USGS reports the higher of
+/// two levels, one for fatalities and one for economic losses, so each meaning names damage or casualties, never
+/// both at once. It is an impact estimate published after the quake, not a warning.
+enum PagerAlert: String, CaseIterable, Sendable {
+    case green, yellow, orange, red
+
+    /// Reads USGS's `alert` value ("green", "Yellow"); nil for none or anything unknown.
+    init?(usgsValue: String?) {
+        guard let value = usgsValue?.nonEmpty?.lowercased() else { return nil }
+        self.init(rawValue: value)
+    }
+
+    /// "Green", "Yellow", "Orange", "Red".
+    var word: String {
+        switch self {
+        case .green: String(localized: "Green")
+        case .yellow: String(localized: "Yellow")
+        case .orange: String(localized: "Orange")
+        case .red: String(localized: "Red")
+        }
+    }
+
+    /// What USGS's estimate says for this level.
+    var meaning: String {
+        switch self {
+        case .green: String(localized: "USGS estimates little or no impact from the shaking.")
+        case .yellow: String(localized: "USGS estimates some damage or casualties are possible.")
+        case .orange: String(localized: "USGS estimates significant damage or casualties are likely.")
+        case .red: String(localized: "USGS estimates extensive damage or casualties are probable.")
+        }
+    }
+
+    /// What PAGER is, shown under every level.
+    static let about = String(localized: "PAGER is USGS's estimate of the shaking's impact, published after the quake. It is not a warning.")
+
+    /// "USGS PAGER level, Orange. USGS estimates …", for VoiceOver.
+    var accessibilityText: String {
+        String(localized: "USGS PAGER level, \(word). \(meaning) \(Self.about)")
+    }
 }
